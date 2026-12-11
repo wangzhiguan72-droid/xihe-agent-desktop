@@ -18,6 +18,7 @@
 # 日志与临时文件
 *.log
 *.tmp
+*.bak-*
 .DS_Store
 Thumbs.db
 __pycache__/

@@ -156,7 +156,7 @@ function lookupIds(js) {
   cleanup.push(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); });
   const appCopy = path.join(tmp, 'app');
   fs.mkdirSync(appCopy, { recursive: true });
-  for (const d of ['core', 'ui', 'contest_packages', 'plugins', 'template_library']) fs.cpSync(path.join(APP_DIR, d), path.join(appCopy, d), { recursive: true });
+  for (const d of ['core', 'ui', 'contest_packages', 'plugins', 'template_library', 'packs', 'market']) fs.cpSync(path.join(APP_DIR, d), path.join(appCopy, d), { recursive: true });
   for (const d of ['contest-modeling-apmcm', 'xihe-research-methods', 'pde-award-solve']) fs.cpSync(path.join(APP_DIR, 'skills', d), path.join(appCopy, 'skills', d), { recursive: true });
   fs.cpSync(path.join(APP_DIR, 'skills', 'xihe-evidence-figures'), path.join(appCopy, 'skills', 'xihe-evidence-figures'), { recursive: true });
   const extraPlugin = path.join(appCopy, 'plugins', 'extra-figures'); fs.mkdirSync(extraPlugin, { recursive: true });
@@ -440,6 +440,31 @@ function lookupIds(js) {
     // codeStamp 在"谁算的"上有分歧，桌面壳的"要不要重启"判定会跟着错。
     assert(shown === health.code_stamp, `页面显示的构建号 ${shown} 与服务端自报 ${health.code_stamp} 不一致`);
     return `显示 ${shown} · 与服务端一致`;
+  });
+
+  // 扩展市场：设置页打开后异步读清单。市场行若渲染异常，loadExtensions 会落到 catch，
+  // 页面只剩一句"清单读取失败"；这里锁住行数、状态文案与发布条目的安装入口。
+  await check('设置页扩展市场渲染资料包与插件/MCP 行', async () => {
+    let box = { packs: 0, market: 0, status: '', install: 0 };
+    for (let i = 0; i < 80; i++) {
+      box = await client.evaluate(`(() => ({
+        packs: document.querySelectorAll('#packsList .ext-row').length,
+        market: document.querySelectorAll('#marketList .ext-row').length,
+        status: (document.querySelector('#extensionsStatus') || {}).textContent || '',
+        install: document.querySelectorAll('#marketList [data-mkt-install]').length,
+      }))()`);
+      if (box.market > 0) break;
+      await sleep(100);
+    }
+    assert(box.packs >= 6, '资料包行没有渲染：' + JSON.stringify(box));
+    assert(box.market >= 4, '插件/MCP 行没有渲染：' + JSON.stringify(box));
+    assert(!/读取失败/.test(box.status), '设置页显示清单读取失败：' + box.status);
+    assert(/市场\s*\d+\s*项/.test(box.status) && /插件\s*\d+/.test(box.status) && /MCP\s*\d+/.test(box.status), '状态栏没有统计市场/插件/MCP：' + box.status);
+    const published = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'market', 'registry.json'), 'utf8'))
+      .entries.filter(row => row.status === 'published').length;
+    assert(box.install === published, `published 市场条目 ${published} 个，安装按钮却有 ${box.install} 个`);
+    await client.evaluate("document.querySelector('#dlgSettings')?.close()");
+    return `${box.packs} 资料包 / ${box.market} 插件与 MCP`;
   });
 
   await check('标题栏始终显示判断层状态，并可一键进入设置（可关闭/按需/智能）', async () => {
@@ -1075,6 +1100,25 @@ function lookupIds(js) {
     assert(r.tVision === '2', 'tVision 不对：' + r.tVision);
     assert(r.tIn === '20.0k', 'tIn 应走 fmtK 千分位：' + r.tIn);
     return `入 ${r.tIn} · 调用 ${r.tCalls} · 缓存 ${r.tHit}`;
+  });
+
+  await check('输入框下方状态条：速度/首字/上下文与上下文条渲染', async () => {
+    const r = await client.evaluate(`(() => {
+      const strip = document.querySelector('#perfStrip');
+      const t = id => (document.querySelector('#' + id) || {}).textContent;
+      renderPerf({ tps: 42.34, ttft_ms: 860, gen_ms: 2100, out_tokens: 89, prompt_tokens: 5000, ctx_limit: 100000, ctx_pct: 5, model: 'deepseek:deepseek-flash' });
+      const normal = { speed: t('perfSpeed'), ttft: t('perfTtft'), ctx: t('perfCtx'), model: t('perfModel'), hidden: strip.hidden,
+        width: document.querySelector('#perfCtxFill').style.width, bar: document.querySelector('#perfBar').className };
+      renderPerf({ tps: null, ttft_ms: 1200, gen_ms: 0, out_tokens: 0, prompt_tokens: 92000, ctx_limit: 100000, ctx_pct: 92, model: 'glm:glm-5.3' });
+      const hot = { speed: t('perfSpeed'), ttft: t('perfTtft'), ctx: t('perfCtx'), width: document.querySelector('#perfCtxFill').style.width, bar: document.querySelector('#perfBar').className };
+      renderPerf(null);
+      return { normal, hot, hiddenAfter: strip.hidden };
+    })()`);
+    assert(r.normal.hidden === false && r.normal.speed === '42.3' && r.normal.ttft === '0.86s' && r.normal.ctx === '5%', '正常值渲染不对：' + JSON.stringify(r.normal));
+    assert(r.normal.model === 'deepseek:deepseek-flash' && r.normal.width === '5%' && !/warn|hot/.test(r.normal.bar), '模型名或上下文条不对：' + JSON.stringify(r.normal));
+    assert(r.hot.speed === '—' && r.hot.ctx === '92%' && r.hot.ttft === '1.2s' && r.hot.width === '92%' && /hot/.test(r.hot.bar), '缺失用量或高占用告警不对：' + JSON.stringify(r.hot));
+    assert(r.hiddenAfter === true, '无数据时应隐藏状态条');
+    return `42.3 tok/s · 首字 0.86s · 上下文 5% → 92% 告警`;
   });
 
   // 交付物面板是唯一一个"渲染函数 + 服务端扫描 + 沙箱根解析"三者串起来的界面块，

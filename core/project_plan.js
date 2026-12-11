@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const skills = require('./skills');
+const APP_PATHS = require('./paths');
 const contests = require('./project_contest');
 const workflow = require('./contest_workflows');
 const pluginRegistry = require('./plugins');
@@ -59,8 +60,11 @@ function normalizePlan(input, previousProfile) {
 }
 function sessionFields(plan) { return { ...contests.sessionFields(contests.createProfile(plan.contest)),
   claim_trace_required: plan.evidence?.claim_trace === 'required' }; }
-function skillOptions(settings = {}, root) {
-  return { ...(root ? { projectRoot: root } : {}), extraRoots: Array.isArray(settings.skill_roots) ? settings.skill_roots : [] };
+function skillOptions(settings = {}, root, userRoot = null) {
+  // 市场安装的 Skill 放在可写数据目录；优先级高于内置、低于项目根。
+  const extraRoots = [{ dir: path.join(APP_PATHS.DATA_DIR, '.skills'), priority: 2.5 }];
+  if (Array.isArray(settings.skill_roots)) extraRoots.push(...settings.skill_roots);
+  return { ...(root ? { projectRoot: root } : {}), ...(userRoot ? { userRoot } : {}), extraRoots };
 }
 function resolvePlan({ appDir, plan, provider = 'deepseek', options = {}, lock = null, mainOverride = null,
   gainContext = null, baselineLock = null, verifyAttestation }) {

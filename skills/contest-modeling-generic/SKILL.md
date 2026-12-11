@@ -1,5 +1,6 @@
 ---
 name: contest-modeling-generic
+version: "1.0.0"
 description: 用于尚无专属赛事包的数学建模比赛。先核赛事身份、当届规则与题目，再以通用流程完成建模、验证和论文交付；不套国赛或妈妈杯格式。
 ---
 

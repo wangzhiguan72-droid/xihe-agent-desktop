@@ -26,8 +26,9 @@ function getRoots(appDir = path.resolve(__dirname, '..'), options = {}) {
   if (!Array.isArray(options.extraRoots || [])) throw new Error('extraRoots 必须为数组');
   for (const [i, row] of (options.extraRoots || []).entries()) {
     const dir = typeof row === 'string' ? row : row?.dir;
+    const priority = typeof row === 'object' && Number.isFinite(row?.priority) ? row.priority : 0;
     if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('本机 Skill 搜索根须为绝对路径');
-    roots.push({ dir: path.resolve(dir), tag: `extra${i + 1}`, priority: 0 });
+    roots.push({ dir: path.resolve(dir), tag: `extra${i + 1}`, priority });
   }
   roots.push({ dir: path.join(path.resolve(appDir), 'skills'), tag: 'xihe', priority: 2 });
   if (options.projectRoot != null) {
@@ -285,6 +286,17 @@ function readSkillBundle(appDir, name, options = {}) {
   const files = fileRows(path.dirname(loaded.file));
   return validateBundle({ name: loaded.name, version: loaded.version, sha256: manifestHash(files), files });
 }
+// 从任意本地目录生成可校验 Skill 包；发布器用它，不需要先把目录注册成搜索根。
+function readSkillDir(dir, { requireVersion = true } = {}) {
+  if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('Skill 目录须为绝对路径');
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('Skill 目录不存在');
+  if (fs.lstatSync(dir).isSymbolicLink()) throw new Error('Skill 目录不能是链接');
+  const files = fileRows(dir);
+  const frontmatter = parseFrontmatter(Buffer.from(files.find(row => row.path === 'SKILL.md').content, 'base64').toString('utf8'));
+  const name = frontmatter.name || path.basename(dir);
+  if (requireVersion && !versionOf(frontmatter)) throw new Error('Skill 缺少版本号（SKILL.md 的 version 或 metadata.version）');
+  return validateBundle({ name, version: versionOf(frontmatter), sha256: manifestHash(files), files });
+}
 function materializeBundles(root, bundles) {
   if (typeof root !== 'string' || !path.isAbsolute(root) || !Array.isArray(bundles)) throw new Error('需要绝对项目根与Skill包数组');
   const validated = bundles.map(validateBundle);
@@ -319,4 +331,4 @@ function materializeBundles(root, bundles) {
   return installed;
 }
 
-module.exports = { ROOTS, getRoots, getIndex, loadSkill, searchSkills, readSkillBundle, validateBundle, materializeBundles };
+module.exports = { ROOTS, getRoots, getIndex, loadSkill, searchSkills, readSkillBundle, readSkillDir, validateBundle, materializeBundles };

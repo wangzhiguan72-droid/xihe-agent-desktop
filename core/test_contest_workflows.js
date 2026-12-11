@@ -14,7 +14,8 @@ assert.equal(workflows.contestKind({ mode: 'math', title: 'MathorCup 数学建�
 assert.equal(workflows.contestKind({ contest_kind: 'generic', title: '妈妈杯' }), 'generic');
 assert.equal(workflows.mathSkill('deepseek', { contest_kind: 'mathorcup-bigdata' }), 'my-mathorcup-bigdata');
 assert.equal(workflows.mathSkill('glm', { contest_kind: 'mathorcup-bigdata' }), 'my-mathorcup-bigdata');
-assert.equal(workflows.mathSkill('deepseek', { contest_kind: 'cumcm' }), 'my-cumcm-deepseek');
+assert.equal(workflows.mathSkill('deepseek', { contest_kind: 'cumcm' }), 'my-cumcm-xihe');
+assert.equal(workflows.mathSkill('glm', { contest_kind: 'cumcm' }), 'my-cumcm-xihe');
 assert.equal(usePaperProfile({ contest_kind: 'mathorcup-bigdata', paper_profile: 'cumcm-user' }), false);
 const lateMama = { mode: 'math', contest: true, contest_kind: 'mathorcup-bigdata', contest_start: 1, contest_deadline: 1000, contest_phase: 'baseline' };
 assert.equal(effectivePhase(lateMama, 900), 'baseline', '国赛时长比例不能强推妈妈杯阶段');

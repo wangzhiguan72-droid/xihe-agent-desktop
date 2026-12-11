@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "academic-search",
+  "name": "学术检索（MCP）",
+  "version": "1.0.0",
+  "engine": "mcp-stdio",
+  "entry": "server.js",
+  "tools": ["search_papers", "get_paper_by_id", "get_citation"],
+  "permissions": {
+    "workspace_read": false,
+    "workspace_write": false,
+    "network": true,
+    "subprocess": false
+  },
+  "description": "检索 Crossref 与 arXiv、按标识读取论文元数据及生成引用。"
+}

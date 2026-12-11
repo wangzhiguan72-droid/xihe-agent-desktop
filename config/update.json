@@ -1,0 +1,5 @@
+{
+  "enabled": false,
+  "manifest_url": "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/latest/download/update-manifest.json",
+  "require_signature": true
+}

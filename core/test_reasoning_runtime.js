@@ -31,6 +31,10 @@ const deps = {appDir:root, sandbox:createSandbox(path.resolve(__dirname,'..'), {
   assert.equal(bodies[0].thinking,undefined);
   assert.equal(s.resolved_reasoning.status,'api_accepted');
   assert.equal(s.resolved_reasoning.kind,'main');
+  // 输入框状态条读数：每次调用落一条 perf，上下文占比以有效窗口为分母
+  const perfEv = events.filter(e => e.t === 'perf').at(-1);
+  assert(perfEv && perfEv.perf.ctx_limit === 131072 && perfEv.perf.prompt_tokens === 10 && perfEv.perf.ctx_pct === 0, 'perf 事件缺失或上下文分母不对');
+  assert(s.last_perf && s.last_perf.ctx_limit === 131072 && s.last_perf.out_tokens === 10, 'last_perf 未写入会话');
   s.pendingQuestion=createDecision({question:'选择路线',candidates:['A','B','C'].map(id=>({id,label:id,basis:'数据依据',risk:'待检验'})),recommended_id:'A',recommendation_reason:'按条件选择'});
   await runTurn(s,deps,{action:'clarify',decision_id:s.pendingQuestion.decision_id,question:'为何推荐？'});
   assert.equal(bodies.at(-1).reasoning_effort,'medium');

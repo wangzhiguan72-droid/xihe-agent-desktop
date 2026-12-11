@@ -23,10 +23,18 @@ const projectPlan = require('./project_plan');
 const skillQuality = require('./skill_quality');
 const templateLibrary = require('./template_library');
 const plugins = require('./plugins');
+const extensions = require('./extensions');
+const packInstaller = require('./pack_installer');
+const marketInstaller = require('./market_installer');
+const wallpaper = require('./wallpaper');
+const manifestSync = require('./manifest_sync');
 
 const APP_PATHS = require('./paths');
 const APP_DIR = APP_PATHS.APP_DIR;
+let appVersion = '';
+try { appVersion = require('../package.json').version; } catch {}
 const DATA_DIR = APP_PATHS.DATA_DIR;
+const USER_PLUGIN_ROOT = path.join(DATA_DIR, '.plugins');
 const SESSIONS_DIR = path.join(DATA_DIR, 'sessions');
 // 工作区与程序目录分离：模型可写范围是 workspace/，程序本体、密钥、会话、账本都不可达
 const WORKSPACE = APP_PATHS.WORKSPACE;
@@ -155,10 +163,11 @@ function projectPlanState(pid) {
   const record = meta.modeling_plan;
   const st = loadSettings();
   const plan = record?.plan || projectPlan.defaultPlan(meta.contest_profile);
-  const options = projectPlan.skillOptions(st, record?.assetRoot || projectDir(pid));
+  const options = projectPlan.skillOptions(st, record?.assetRoot || projectDir(pid), USER_PLUGIN_ROOT);
   const effective = projectPlan.resolvePlan({ appDir: APP_DIR, plan, provider: providerForModel(st.default_model, st) || 'deepseek', options, lock: record?.lock });
   return { plan, revision: record?.revision || 0, effective: { entries: effective.entries, plugins: effective.plugins, notices: effective.notices, assessment: effective.assessment },
-    available_plugins: plugins.listAvailable(APP_DIR, { ...options, projectRoot: record?.assetRoot || projectDir(pid) }),
+    available_plugins: plugins.listAvailable(APP_DIR, { ...options, projectRoot: record?.assetRoot || projectDir(pid) })
+      .filter(row => row.capabilities.includes('figures.render')),
     local_skill_roots: st.skill_roots || [],
     skills: getIndex(APP_DIR, false, options).map(({ name, description, tag, version, source, sha256, shadowed }) => ({ name, description, tag, version, source, sha256, shadowed })) };
 }
@@ -184,7 +193,7 @@ function freezeSessionPlan(session, provider, override) {
   if (!record && !origin) return;
   const plan = origin?.plan || record.plan;
   const st = loadSettings();
-  const options = projectPlan.skillOptions(st, origin?.root || record.assetRoot || projectDir(session.project_id));
+  const options = projectPlan.skillOptions(st, origin?.root || record.assetRoot || projectDir(session.project_id), USER_PLUGIN_ROOT);
   const lock = origin ? projectPlan.resolutionLock(origin) : record.lock;
   const frozen = projectPlan.snapshot({ appDir: APP_DIR, plan, provider, options, lock,
     storageRoot: projectDir(session.project_id), revision: origin?.revision ?? record?.revision ?? 0, mainOverride: override });
@@ -610,6 +619,7 @@ function publicSession(s) {
   return {
     id: s.id, title: s.title, mode: s.mode, model: s.model, resolved_model: s.resolved_model || null, resolved_role: s.resolved_role || null, messages: s.messages, todos: s.todos, memory: s.memory,
     usage: s.usage, pendingQuestion: s.pendingQuestion, pendingApproval: s.pendingApproval || null,
+    last_perf: s.last_perf || null,
     job_wait: s.job_wait || null, task_focus: s.task_focus || null, status: s.status, system_preview: (s.system || '').slice(0, 400),
     wait_reason: s.wait_reason || null,
     continuation: require('./decisions').continuationState(s),
@@ -880,7 +890,86 @@ const server = http.createServer(async (req, res) => {
 
     // API
     if (isHealth && req.method === 'GET') {
-      return json(res, 200, { app: 'xihe-agent', version: 1, pid: process.pid, startedAt: STARTED_AT, code_stamp: CODE_STAMP, running: running.size });
+      return json(res, 200, { app: 'xihe-agent', version: 1, app_version: appVersion, pid: process.pid, startedAt: STARTED_AT, code_stamp: CODE_STAMP, running: running.size });
+    }
+    if (p === '/api/extensions' && req.method === 'GET') {
+      try {
+        const data = extensions.load();
+        data.installations = packInstaller.installer.status(data.packs.entries);
+        data.market_installations = marketInstaller.installer.status(data.market.entries);
+        data.local_mcp = require('./market_mcp').mcp.list();
+        return json(res, 200, data);
+      } catch (e) { return json(res, 500, { ok: false, error: e.message || '扩展清单读取失败' }); }
+    }
+    if (p === '/api/extensions/import-local' && req.method === 'POST') {
+      try {
+        const b = JSON.parse((await readBody(req, 16 * 1024)).toString());
+        return json(res, 200, { ok: true, ...marketInstaller.installer.importLocal(b?.kind, b?.path) });
+      } catch (e) { return json(res, e.statusCode || 400, { ok: false, error: e.message || '导入失败' }); }
+    }
+    if (p === '/api/extensions/install' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse((await readBody(req)).toString() || '{}'); } catch { return json(res, 400, { ok: false, error: '请求 JSON 无效' }); }
+      try { return json(res, 200, { ok: true, ...(await packInstaller.installer.install(String(b.id || ''))) }); }
+      catch (e) { return json(res, e.statusCode || 500, { ok: false, error: e.message || '安装失败' }); }
+    }
+    if (p === '/api/extensions/rollback' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse((await readBody(req)).toString() || '{}'); } catch { return json(res, 400, { ok: false, error: '请求 JSON 无效' }); }
+      try { return json(res, 200, { ok: true, ...(await packInstaller.installer.rollback(String(b.id || ''))) }); }
+      catch (e) { return json(res, e.statusCode || 500, { ok: false, error: e.message || '回滚失败' }); }
+    }
+    if (p === '/api/extensions/market/install' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse((await readBody(req)).toString() || '{}'); } catch { return json(res, 400, { ok: false, error: '请求 JSON 无效' }); }
+      try { return json(res, 200, { ok: true, ...(await marketInstaller.installer.install(String(b.id || ''))) }); }
+      catch (e) { return json(res, e.statusCode || 500, { ok: false, error: e.message || '安装失败' }); }
+    }
+    if (p === '/api/extensions/market/rollback' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse((await readBody(req)).toString() || '{}'); } catch { return json(res, 400, { ok: false, error: '请求 JSON 无效' }); }
+      try { return json(res, 200, { ok: true, ...(await marketInstaller.installer.rollback(String(b.id || ''))) }); }
+      catch (e) { return json(res, e.statusCode || 500, { ok: false, error: e.message || '回滚失败' }); }
+    }
+    if (p === '/api/extensions/manifest' && req.method === 'GET') {
+      try {
+        return json(res, 200, { ok: true, config: manifestSync.readConfig(APP_DIR), state: manifestSync.readState(DATA_DIR) });
+      } catch (e) { return json(res, 500, { ok: false, error: e.message || '清单同步状态读取失败' }); }
+    }
+    if (p === '/api/extensions/manifest/config' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse((await readBody(req)).toString() || '{}'); } catch { return json(res, 400, { ok: false, error: '请求 JSON 无效' }); }
+      try { return json(res, 200, { ok: true, config: manifestSync.saveConfig(APP_DIR, b) }); }
+      catch (e) { return json(res, e.statusCode || 400, { ok: false, error: e.message || '更新配置无效' }); }
+    }
+    if (p === '/api/extensions/manifest/check' && req.method === 'POST') {
+      try { return json(res, 200, { ok: true, ...(await manifestSync.check({ appDir: APP_DIR, dataDir: DATA_DIR })) }); }
+      catch (e) { return json(res, e.statusCode || 500, { ok: false, error: e.message || '清单检查失败' }); }
+    }
+    if (p === '/api/extensions/manifest/apply' && req.method === 'POST') {
+      try { return json(res, 200, { ok: true, ...(await manifestSync.apply({ appDir: APP_DIR, dataDir: DATA_DIR })) }); }
+      catch (e) { return json(res, e.statusCode || 500, { ok: false, error: e.message || '清单更新失败' }); }
+    }
+    if (p === '/api/extensions/mcp-enable' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse((await readBody(req)).toString() || '{}'); } catch { return json(res, 400, { ok: false, error: '请求 JSON 无效' }); }
+      try { return json(res, 200, { ok: true, ...(await marketInstaller.installer.enableMcp(String(b.id || ''), b.enabled)) }); }
+      catch (e) { return json(res, e.statusCode || 500, { ok: false, error: e.message || 'MCP 启用状态更新失败' }); }
+    }
+    if (p === '/api/wallpaper' && req.method === 'GET') {
+      try {
+        const st = loadSettings();
+        return json(res, 200, { ok: true, items: wallpaper.list({ appDir: APP_DIR, options: projectPlan.skillOptions(st, undefined, USER_PLUGIN_ROOT) }) });
+      } catch (e) { return json(res, 500, { ok: false, error: e.message || '壁纸列表读取失败' }); }
+    }
+    if (p === '/api/wallpaper/image' && req.method === 'GET') {
+      try {
+        const st = loadSettings();
+        const img = wallpaper.readImage({ appDir: APP_DIR, id: String(url.searchParams.get('id') || ''),
+          options: projectPlan.skillOptions(st, undefined, USER_PLUGIN_ROOT) });
+        res.writeHead(200, { 'Content-Type': img.mime, 'Content-Length': img.bytes.length, 'Cache-Control': 'no-store' });
+        return res.end(img.bytes);
+      } catch (e) { return json(res, 404, { ok: false, error: e.message || '壁纸不可用' }); }
     }
     if (p === '/api/jobs' && req.method === 'GET') {
       return json(res, 200, publicJobs(Object.fromEntries(url.searchParams)));
@@ -1118,7 +1207,7 @@ const server = http.createServer(async (req, res) => {
         const plan = projectPlan.normalizePlan(b.plan, meta.contest_profile), st = loadSettings();
         const effective = projectPlan.resolvePlan({ appDir: APP_DIR, plan,
           provider: providerForModel(st.default_model, st) || 'deepseek',
-          options: projectPlan.skillOptions(st, meta.modeling_plan?.assetRoot || projectDir(b.project_id)),
+          options: projectPlan.skillOptions(st, meta.modeling_plan?.assetRoot || projectDir(b.project_id), USER_PLUGIN_ROOT),
           // Preserve imported pins for unchanged selections, just as saving does.
           lock: meta.modeling_plan?.lock ? {
             entries: meta.modeling_plan.lock.entries.filter(row => JSON.stringify(plan.skills[row.slot]) === JSON.stringify(meta.modeling_plan.plan.skills[row.slot])
@@ -1136,7 +1225,7 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, projectPlan.exportPackage({ appDir: APP_DIR,
             plan: meta.modeling_plan?.plan || projectPlan.defaultPlan(meta.contest_profile),
             provider: providerForModel(st.default_model, st) || 'deepseek',
-            options: projectPlan.skillOptions(st, meta.modeling_plan?.assetRoot || projectDir(pid)), lock: meta.modeling_plan?.lock }));
+            options: projectPlan.skillOptions(st, meta.modeling_plan?.assetRoot || projectDir(pid), USER_PLUGIN_ROOT), lock: meta.modeling_plan?.lock }));
         }
         return json(res, 200, projectPlanState(pid));
       } catch (e) { return json(res, 400, { error: e.message }); }
@@ -1794,6 +1883,9 @@ listen(port || 18652, (port) => {
   wakeTimer.unref(); setImmediate(wakeJobSessions);
   server.once('close', () => { clearInterval(wakeTimer); require('./jobs').stopScheduler(); });
   fs.writeFileSync(path.join(DATA_DIR, 'port.txt'), String(port));
+  if (manifestSync.readConfig(APP_DIR).enabled) {
+    manifestSync.maybeAutoCheck({ appDir: APP_DIR, dataDir: DATA_DIR }).catch(() => {});
+  }
   const url = `http://127.0.0.1:${port}`;
   console.log('羲和 Agent 核心已启动: ' + url + '  （工作区: ' + WORKSPACE + '）');
   if (process.argv.includes('--open-electron') || process.argv.includes('--open-edge')) {

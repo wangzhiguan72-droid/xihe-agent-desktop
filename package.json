@@ -1,6 +1,6 @@
 {
   "name": "xihe-agent",
-  "version": "2.11.0",
+  "version": "2.11.1",
   "description": "羲和 Agent — 桌面端多模型数模/编程智能体运行时",
   "main": "main.js",
   "type": "commonjs",
@@ -9,7 +9,9 @@
     "desktop": "electron .",
     "cli": "node cli.js",
     "calibrate:jev": "node scripts/jev_calibration.js",
-    "test": "node core/test_frontend_io.js && node core/test_desktop_launch.js && node core/test_sandbox.js && node core/test_evidence.js && node core/test_memory_kb.js && node core/test_model_roles.js && node core/test_model_enable.js && node core/test_decision_judge.js && node core/test_reasoning.js && node core/test_reasoning_adapters.js && node core/test_reasoning_responses.js && node core/test_reasoning_auxiliary.js && node core/test_stream_failure.js && node core/test_reasoning_vision_cache.js && node core/test_reasoning_runtime.js && node core/test_workflow_rules.js && node core/test_pool.js && node core/test_redteam.js && node core/test_deep_audit.js && node core/test_candidate_comparison.js && npm run test:plans && npm run test:plugins && npm run test:research && npm run test:optimization && npm run test:trace && npm run test:analytic && npm run test:figures && npm run test:blind && npm run test:iteration && npm run test:visual && node core/test_material_policy.js && node core/test_abstract_guidance.js && node core/test_child_evidence.js && node core/test_compact.js && node core/test_decisions.js && node core/test_role_memory.js && node core/test_handoff.js && node core/test_context_archive.js && node core/test_subagent_handoff.js && node core/test_model_spec.js && node core/test_contest_quality.js && node core/test_contest_types.js && node core/test_paper_contract.js && node core/test_paper_profile.js && node core/test_support_integrity.js && python core/test_paper_pdf_audit.py && node core/test_usage_stats.js && node core/test_usage_history.js && node core/test_render.js && npm run test:async && npm run test:focus && npm run test:mama && npm run test:contests && npm run test:mcm && npm run test:practice && npm run test:cache && npm run test:templates",
+    "test": "node core/test_frontend_io.js && node core/test_desktop_launch.js && node core/test_sandbox.js && node core/test_evidence.js && node core/test_memory_kb.js && node core/test_model_roles.js && node core/test_model_enable.js && node core/test_decision_judge.js && node core/test_reasoning.js && node core/test_reasoning_adapters.js && node core/test_reasoning_responses.js && node core/test_reasoning_auxiliary.js && node core/test_stream_failure.js && node core/test_reasoning_vision_cache.js && node core/test_reasoning_runtime.js && node core/test_workflow_rules.js && node core/test_pool.js && node core/test_redteam.js && node core/test_deep_audit.js && node core/test_candidate_comparison.js && npm run test:plans && npm run test:plugins && npm run test:research && npm run test:optimization && npm run test:trace && npm run test:analytic && npm run test:figures && npm run test:blind && npm run test:iteration && npm run test:visual && node core/test_material_policy.js && node core/test_abstract_guidance.js && node core/test_child_evidence.js && node core/test_compact.js && node core/test_decisions.js && node core/test_role_memory.js && node core/test_handoff.js && node core/test_context_archive.js && node core/test_subagent_handoff.js && node core/test_model_spec.js && node core/test_contest_quality.js && node core/test_contest_types.js && node core/test_paper_contract.js && node core/test_paper_profile.js && node core/test_support_integrity.js && python core/test_paper_pdf_audit.py && node core/test_usage_stats.js && node core/test_usage_history.js && node core/test_render.js && npm run test:async && npm run test:focus && npm run test:mama && npm run test:contests && npm run test:mcm && npm run test:practice && npm run test:cache && npm run test:templates && npm run test:extensions && npm run test:installer && npm run test:market && npm run test:publisher && npm run test:signing && npm run test:manifest && npm run test:wallpaper",
+    "test:extensions": "node core/test_extensions.js",
+    "test:installer": "node core/test_installer.js",
     "test:ui": "node core/test_frontend_io.js && node core/test_usage_stats.js && node core/test_usage_history.js && node core/test_render.js",
     "test:focus": "node core/test_task_focus.js && node core/test_task_focus_runtime.js && node core/test_task_focus_api.js",
     "test:reasoning": "node core/test_reasoning.js && node core/test_reasoning_adapters.js && node core/test_reasoning_responses.js && node core/test_reasoning_auxiliary.js && node core/test_stream_failure.js && node core/test_reasoning_vision_cache.js && node core/test_reasoning_runtime.js",
@@ -29,7 +31,12 @@
     "test:figures": "node core/test_figure_skill.js",
     "test:optimization": "node core/test_optimization_evidence.js && node core/test_optimization_trace.js && node core/test_optimization_workflow.js",
     "test:plugins": "node core/test_plugins.js && node core/test_plugin_workflow.js",
-    "test:templates": "node core/test_template_library.js && node core/test_apmcm_reference.js && node core/test_academic_mcp.js && node core/test_apmcm_package.js && node core/test_template_library_api.js"
+    "test:templates": "node core/test_template_library.js && node core/test_apmcm_reference.js && node core/test_academic_mcp.js && node core/test_apmcm_package.js && node core/test_template_library_api.js",
+    "test:market": "node core/test_market_installer.js",
+    "test:publisher": "node core/test_publisher.js",
+    "test:wallpaper": "node core/test_wallpaper.js",
+    "test:signing": "node core/test_signing.js",
+    "test:manifest": "node core/test_manifest_sync.js"
   },
   "license": "MIT",
   "devDependencies": {

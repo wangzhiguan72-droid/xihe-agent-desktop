@@ -4,12 +4,16 @@
   "label": "APMCM 亚太地区大学生数学建模竞赛",
   "identity": {
     "competition": "APMCM",
-    "edition": "to-verify",
-    "stage": "to-verify",
+    "edition": "2026",
+    "stage": "contest",
     "track": "English"
   },
   "match": {
-    "any": ["APMCM", "亚太杯", "亚太地区大学生数学建模竞赛"],
+    "any": [
+      "APMCM",
+      "亚太杯",
+      "亚太地区大学生数学建模竞赛"
+    ],
     "all": []
   },
   "skills": {

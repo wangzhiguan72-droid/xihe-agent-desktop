@@ -23,9 +23,9 @@ const ZIP = path.join(OUT, 'xihe-agent-portable.zip');
 
 const APP_ENTRIES = [
   'main.js', 'preload.js', 'cli.js', 'package.json',
-  'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md',
+  'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'config/update.json',
   'core', 'ui', 'skills', 'knowledge', 'contest_packages',
-  'templates', 'template_library', 'plugins', 'vendor', 'docs', 'scripts',
+  'templates', 'template_library', 'plugins', 'packs', 'market', 'vendor', 'docs', 'scripts',
 ];
 
 function run(cmd, argv, okCodes = [0]) {
@@ -109,7 +109,7 @@ fs.rmSync(path.join(APP, 'core', 'data'), { recursive: true, force: true });
     if (ent.isDirectory()) {
       if (ent.name === '__pycache__') fs.rmSync(p, { recursive: true, force: true });
       else prune(p);
-    } else if (/\.pyc$/i.test(ent.name)) fs.rmSync(p, { force: true });
+    } else if (/\.pyc$|\.bak-\d{4}-\d{2}-\d{2}/i.test(ent.name)) fs.rmSync(p, { force: true });
   }
 })(APP);
 

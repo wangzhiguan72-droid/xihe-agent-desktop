@@ -31,19 +31,29 @@ function normalizeSelections(input) {
   });
 }
 
+const WALLPAPER_ENTRY = /\.(?:png|jpe?g|webp)$/i;
+const capabilityOf = input => Array.isArray(input?.capabilities) && input.capabilities.length === 1 ? input.capabilities[0] : '';
+
 function validateManifest(input, builtin = false) {
   keys(input, ['schema_version', 'id', 'version', 'label', 'capabilities', 'engine', 'entry', 'permissions', ...(builtin ? ['source_skill'] : [])], '插件清单');
+  const capability = capabilityOf(input);
+  const render = capability === 'figures.render';
+  const wallpaper = capability === 'ui.wallpaper';
+  const entryOk = safePath(input.entry) && (render ? input.entry.endsWith('.py') : wallpaper && WALLPAPER_ENTRY.test(input.entry));
   if (input.schema_version !== 1 || !safePart(input.id) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(input.id)
       || typeof input.version !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(input.version)
       || typeof input.label !== 'string' || !input.label.trim() || input.label.length > 100
-      || !Array.isArray(input.capabilities) || input.capabilities.length !== 1 || input.capabilities[0] !== 'figures.render'
-      || input.engine !== 'guarded-python' || !safePath(input.entry) || !input.entry.endsWith('.py')) throw new Error('插件清单无效');
+      || (!render && !wallpaper) || !entryOk
+      || input.engine !== (render ? 'guarded-python' : 'static-asset')) throw new Error('插件清单无效');
   keys(input.permissions, ['workspace_read', 'workspace_write', 'network', 'subprocess'], '插件权限');
   const p = input.permissions;
-  if (Object.keys(p).length !== 4 || p.workspace_read !== true || p.workspace_write !== true || p.network !== false || p.subprocess !== false) throw new Error('插件权限无效');
+  const permsOk = render
+    ? p.workspace_read === true && p.workspace_write === true && p.network === false && p.subprocess === false
+    : p.workspace_read === false && p.workspace_write === false && p.network === false && p.subprocess === false;
+  if (Object.keys(p).length !== 4 || !permsOk) throw new Error('插件权限无效');
   if (builtin && input.source_skill != null) {
     keys(input.source_skill, ['name', 'file'], '插件源Skill');
-    if (!safePart(input.source_skill.name) || !safePath(input.source_skill.file) || !input.source_skill.file.endsWith('.py')) throw new Error('插件源Skill无效');
+    if (!render || !safePart(input.source_skill.name) || !safePath(input.source_skill.file) || !input.source_skill.file.endsWith('.py')) throw new Error('插件源Skill无效');
   }
   return JSON.parse(JSON.stringify(input));
 }
@@ -119,6 +129,13 @@ function readInstalled(dir, id) {
   return bundle;
 }
 
+function userPluginDir(options, id) {
+  if (options.userRoot == null) return null;
+  if (typeof options.userRoot !== 'string' || !path.isAbsolute(options.userRoot)) throw new Error('用户插件根须为绝对路径');
+  if (fs.existsSync(options.userRoot) && fs.lstatSync(options.userRoot).isSymbolicLink()) throw new Error('用户插件根为链接');
+  return path.join(options.userRoot, id);
+}
+
 function getBundle(appDir, id, options = {}) {
   if (!safePart(id) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) throw new Error('插件ID无效');
   if (options.projectRoot != null) {
@@ -127,11 +144,14 @@ function getBundle(appDir, id, options = {}) {
     const dir = path.join(options.projectRoot, '.plugins', id);
     if (fs.existsSync(dir)) return { bundle: readInstalled(dir, id), source: 'project' };
   }
+  const userDir = userPluginDir(options, id);
+  if (userDir && fs.existsSync(userDir)) return { bundle: readInstalled(userDir, id), source: 'user' };
   const dir = path.join(path.resolve(appDir), 'plugins', id);
   if (!fs.existsSync(dir)) throw new Error('插件不存在：' + id);
   const raw = JSON.parse(fs.readFileSync(checkedFile(dir, 'manifest.json'), 'utf8'));
   const manifest = validateManifest(raw, true);
-  if (manifest.id !== id || !manifest.source_skill) throw new Error('内置插件清单无效');
+  if (manifest.id !== id) throw new Error('内置插件清单无效');
+  if (!manifest.source_skill) return { bundle: readDirBundle(dir), source: 'builtin' };
   const source = manifest.source_skill;
   const loaded = skills.loadSkill(appDir, source.name, null, options);
   if (!loaded.sha256) throw new Error('源Skill无法完整校验');
@@ -224,15 +244,53 @@ function loadFrozen(snapshot, id) {
   return { manifest: bundle.manifest, root: dir, entry: checkedFile(dir, bundle.manifest.entry), sha256: bundle.sha256 };
 }
 
+// 从源码目录生成插件包：优先 manifest.json（发布源），也接受已安装的 plugin.json。
+function readDirBundle(dir) {
+  if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('插件目录须为绝对路径');
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('插件目录不存在');
+  if (fs.lstatSync(dir).isSymbolicLink()) throw new Error('插件目录不能是链接');
+  const root = fs.realpathSync(dir);
+  const manifestFile = path.join(root, 'manifest.json');
+  if (fs.existsSync(manifestFile)) {
+    const manifest = validateManifest(JSON.parse(fs.readFileSync(checkedFile(root, 'manifest.json'), 'utf8')));
+    const files = [];
+    const walk = (current, prefix = '') => {
+      for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (rel === 'manifest.json') continue;
+        if (!safePath(rel) || entry.isSymbolicLink()) throw new Error('插件包含链接或无效路径');
+        if (entry.isDirectory()) { walk(path.join(current, entry.name), rel); continue; }
+        if (!entry.isFile()) throw new Error('插件包含非普通文件');
+        files.push({ path: rel, bytes: fs.readFileSync(checkedFile(root, rel)) });
+      }
+    };
+    walk(root);
+    return makeBundle(manifest, files);
+  }
+  if (fs.existsSync(path.join(root, 'plugin.json'))) {
+    const stored = JSON.parse(fs.readFileSync(checkedFile(root, 'plugin.json'), 'utf8'));
+    keys(stored, ['manifest', 'sha256'], '安装清单');
+    return readInstalled(root, validateManifest(stored.manifest).id);
+  }
+  throw new Error('插件目录缺少 manifest.json 或 plugin.json');
+}
+
 function listAvailable(appDir, options = {}) {
   const ids = new Set();
+  const pluginId = name => safePart(name) && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name);
   const builtin = path.join(path.resolve(appDir), 'plugins');
-  if (fs.existsSync(builtin)) for (const ent of fs.readdirSync(builtin, { withFileTypes: true })) if (ent.isDirectory() && safePart(ent.name)) ids.add(ent.name);
+  if (fs.existsSync(builtin)) for (const ent of fs.readdirSync(builtin, { withFileTypes: true })) if (ent.isDirectory() && pluginId(ent.name)) ids.add(ent.name);
   if (options.projectRoot) {
     const local = path.join(options.projectRoot, '.plugins');
-    if (fs.existsSync(local)) for (const ent of fs.readdirSync(local, { withFileTypes: true })) if (ent.isDirectory() && safePart(ent.name)) ids.add(ent.name);
+    if (fs.existsSync(local)) for (const ent of fs.readdirSync(local, { withFileTypes: true })) if (ent.isDirectory() && pluginId(ent.name)) ids.add(ent.name);
+  }
+  if (options.userRoot) {
+    if (typeof options.userRoot !== 'string' || !path.isAbsolute(options.userRoot)) throw new Error('用户插件根须为绝对路径');
+    if (fs.existsSync(options.userRoot) && !fs.lstatSync(options.userRoot).isSymbolicLink()) {
+      for (const ent of fs.readdirSync(options.userRoot, { withFileTypes: true })) if (ent.isDirectory() && pluginId(ent.name)) ids.add(ent.name);
+    }
   }
   return [...ids].sort().map(id => resolve({ appDir, selections: [{ id, enabled: true }], options }).entries[0]);
 }
 
-module.exports = { normalizeSelections, validateBundle, getBundle, resolve, materialize, loadFrozen, listAvailable };
+module.exports = { normalizeSelections, validateManifest, validateBundle, makeBundle, readDirBundle, getBundle, resolve, materialize, loadFrozen, listAvailable };

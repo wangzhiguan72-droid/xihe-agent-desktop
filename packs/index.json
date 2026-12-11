@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "updated": "2026-11-26",
+  "app_min": "2.11.0",
+  "note": "只读资料包清单。bundled 表示已随安装包分发；published 表示可从 urls 下载并由 sha256 校验；planned 只登记规划，尚无地址。本阶段客户端不下载、不安装任何条目。",
+  "entries": [
+    {
+      "id": "kb-core",
+      "name": "资料库：知识库分块",
+      "kind": "knowledge",
+      "version": "1",
+      "bytes": 1290684,
+      "sha256": null,
+      "urls": [],
+      "dest": "data/kb",
+      "verify": [
+        "index.json",
+        "chunks"
+      ],
+      "platform": "",
+      "status": "bundled",
+      "license": "内容版权归各文档来源；随包分发",
+      "description": "12 篇国赛/华数杯论文、评阅要点与 AI 使用规定，含 index.json 和 chunks/*.jsonl；无 PDF 也能全文检索和引用。"
+    },
+    {
+      "id": "knowledge-cards",
+      "name": "资料库：蒸馏卡片",
+      "kind": "knowledge",
+      "version": "1",
+      "bytes": 772802,
+      "sha256": null,
+      "urls": [],
+      "dest": "knowledge",
+      "verify": [
+        "."
+      ],
+      "platform": "",
+      "status": "bundled",
+      "license": "作者原创；随包分发",
+      "description": "获奖论文与官方讲评的方法卡、机制卡和评审要点，供检索与写作时引用。"
+    },
+    {
+      "id": "skills-core",
+      "name": "技能库：建模与论文流程",
+      "kind": "skills",
+      "version": "1",
+      "bytes": 363486,
+      "sha256": null,
+      "urls": [],
+      "dest": "skills",
+      "verify": [
+        "."
+      ],
+      "platform": "",
+      "status": "bundled",
+      "license": "作者原创；随包分发",
+      "description": "羲和门禁、建模/求解/论文/审查流程与写作规范等本地技能。"
+    },
+    {
+      "id": "contest-packages",
+      "name": "赛事包与评审细则",
+      "kind": "knowledge",
+      "version": "1",
+      "bytes": 25389758,
+      "sha256": null,
+      "urls": [],
+      "dest": "contest_packages",
+      "verify": [
+        "."
+      ],
+      "platform": "",
+      "status": "bundled",
+      "license": "见 THIRD_PARTY_NOTICES.md",
+      "description": "国赛、华数杯、美赛等赛事规则、交付要求和独立评审资产。"
+    },
+    {
+      "id": "templates-core",
+      "name": "模板库：论文与仿真骨架",
+      "kind": "templates",
+      "version": "1",
+      "bytes": 25363543,
+      "sha256": null,
+      "urls": [],
+      "dest": "templates",
+      "verify": [
+        "."
+      ],
+      "platform": "",
+      "status": "bundled",
+      "license": "见 THIRD_PARTY_NOTICES.md",
+      "description": "国赛/美赛/APMCM/华数杯论文骨架与仿真方法模板；template_library 一并随包。"
+    },
+    {
+      "id": "open-websearch-win-x64",
+      "name": "网页搜索运行时（Windows x64，可选）",
+      "kind": "runtime",
+      "version": "2.1.11",
+      "bytes": 27904002,
+      "sha256": "d750ff6c2685381c8c89bebc085fa569cd6dfb51b78d3b30e451cf6fda7fc3d8",
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-desktop/releases/download/data-openwebsearch-2.1.11/open-websearch-2.1.11-win-x64.zip"
+      ],
+      "dest": "vendor/open-webSearch",
+      "verify": [
+        "build/index.js",
+        "node_modules"
+      ],
+      "platform": "win32-x64",
+      "status": "published",
+      "license": "MIT",
+      "description": "约 117 MB 解压后的搜索守护进程；便携包直接带上，源码运行用 scripts/fetch-open-websearch.js 还原。",
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "UIZVbBjEHk2sET77kG++XPBcKvsYn7ZdBEj2l1GkBTTJ4f7hFP578FFYFcR9NYj4OxnPb5YHYJ1Kps1cRwuJAQ=="
+      }
+    },
+    {
+      "id": "modeling-papers-pdf",
+      "name": "论文 PDF 归档（规划）",
+      "kind": "knowledge",
+      "version": "0",
+      "bytes": null,
+      "sha256": null,
+      "urls": [],
+      "dest": "data/papers",
+      "verify": [],
+      "platform": "",
+      "status": "planned",
+      "license": "待定",
+      "description": "2–6 GB 获奖论文原件按需分包下载；现阶段知识库分块已足够检索，PDF 只用于看图和对版式。"
+    },
+    {
+      "id": "modeling-papers-samples-2026",
+      "name": "建模论文样例（2026）",
+      "kind": "knowledge",
+      "version": "2026.11.26",
+      "bytes": 2150317,
+      "sha256": "232785426626ea6938b5164594afcc90794573d175e401bc95d159de25f7716b",
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-desktop/releases/download/market-2026.11.26/modeling-papers-samples-2026-2026.11.26.zip"
+      ],
+      "dest": "data/papers",
+      "verify": [
+        "."
+      ],
+      "platform": "",
+      "status": "published",
+      "license": "作者原创；仅作检索参考",
+      "description": "2026 国赛 A/C 与华数杯 C 三份本人论文 PDF，用于检索版式、图表与交付结构；已扫描无姓名、学校、学号、邮箱、电话。",
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "/Sb4q+XyjwzAqQaxaMvqBgt5YJfz0N27dpefrbSrSFe9FH+yZp7ZeZHg9RgMyhtw6NFVKzXvnpIzmC2btCnbCg=="
+      }
+    }
+  ]
+}

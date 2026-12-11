@@ -85,6 +85,13 @@
           <button id="btnSend" class="primary">发送</button>
           <button id="btnStop" class="danger" style="display:none">■ 停止</button>
         </div>
+        <div id="perfStrip" class="perf-strip" hidden>
+          <span class="perf-item" title="输出速度：本次调用输出 tokens ÷ 首字到末字的解码时长（含思考 token，与 DSH 会话统计同口径）">⚡ <b id="perfSpeed">—</b> tok/s</span>
+          <span class="perf-item" title="首字延迟：请求发出 → 第一个 token（正文、思考或工具参数，任一先到）">⏱ 首字 <b id="perfTtft">—</b></span>
+          <span class="perf-item" title="上下文占用：上一次请求的 prompt tokens ÷ 当前模型的有效窗口；接近上限会自动压缩历史">◔ 上下文 <b id="perfCtx">—</b></span>
+          <span class="perf-bar" id="perfBar" aria-hidden="true"><i id="perfCtxFill"></i></span>
+          <span class="perf-model" id="perfModel"></span>
+        </div>
         <div class="composer-hint">文件操作锁定在 <span id="wsPath"></span> · 删除进回收站 · 问答卡片弹出于此处</div>
       </div>
     </section>
@@ -242,6 +249,7 @@
     <section class="appearance-settings" aria-labelledby="appearanceHeading">
       <h4 id="appearanceHeading">外观与启动</h4>
       <label>界面主题<select id="setTheme"><option value="system">跟随系统</option><option value="dark">深色主题</option><option value="light">浅色主题</option></select></label>
+      <label>背景壁纸<select id="setWallpaper"><option value="">无（纯色背景）</option></select></label>
       <div class="intro-setting-row"><label class="toggle-label"><input type="checkbox" id="setIntro"> 启动时播放「金乌栖扶桑」入场动画</label><button type="button" class="ghost" id="btnReplayIntro">重播动画</button></div>
       <p class="mini">外观与动画开关即时生效并自动记住；动画中可跳过，按 Esc 也可进入。</p>
     </section>
@@ -310,6 +318,39 @@
       <div class="mini" style="margin-top:4px">
         会话记录存在 <code>data/sessions/</code>；<b>彻底删除不影响经验库</b>——经验在 <code>data/memory/store.jsonl</code>，跟聊天记录是两个文件。
       </div>
+    </details>
+    <details id="extensionsSection">
+      <summary>资料库与扩展市场</summary>
+      <div class="mini" style="margin:4px 0 8px">只从 https 地址下载并校验 SHA-256；安装阶段不执行包内代码。插件安装到用户插件根后，还需在项目方案中启用；MCP 安装后还需显式启用，模型才能通过 market_mcp 调用其声明的工具。权限是清单声明，不是系统沙箱。</div>
+      <div id="extensionsStatus" class="mini" role="status" aria-live="polite">打开设置后自动读取清单…</div>
+      <h4>资料与技能包</h4>
+      <div id="packsList" class="ext-list"></div>
+      <h4>技能 / 插件 / MCP</h4>
+      <div id="marketList" class="ext-list"></div>
+      <h4>本机扩展</h4>
+      <div class="grid2">
+        <label>扩展类型<select id="localExtensionKind"><option value="skill">Skill</option><option value="plugin">插件</option><option value="mcp">MCP</option></select></label>
+        <label>扩展路径<input id="localExtensionPath" placeholder="粘贴目录或 JSON 包的绝对路径"></label>
+      </div>
+      <div class="btnrow">
+        <button type="button" id="btnPickLocalExtension">选择目录</button>
+        <button type="button" id="btnImportLocalExtension">导入</button>
+      </div>
+      <div class="mini">请选择含 SKILL.md、manifest.json（插件）或 mcp.json 的目录。MCP 导入后可在下方启用。</div>
+      <div id="localMcpList" class="ext-list"></div>
+      <h4>清单自更新（可选）</h4>
+      <div class="mini" style="margin:4px 0 8px">只更新清单，不下载资产；已发布条目必须带受信发布者签名。检查结果需手动确认后才写入。</div>
+      <div class="grid2">
+        <label>清单地址（https）<input id="manifestUrl" placeholder="https://…/update-manifest.json"></label>
+        <label>启用自动检查<select id="manifestEnabled"><option value="off">关闭</option><option value="on">开启（每 6 小时检查一次，不自动应用）</option></select></label>
+      </div>
+      <label class="toggle-label"><input type="checkbox" id="manifestRequireSig"> 要求已发布条目带 Ed25519 发布者签名</label>
+      <div class="btnrow" style="margin:8px 0">
+        <button type="button" id="btnManifestSave">保存同步设置</button>
+        <button type="button" id="btnManifestCheck">检查更新</button>
+        <button type="button" id="btnManifestApply" disabled>应用更新</button>
+      </div>
+      <div id="manifestStatus" class="mini" role="status" aria-live="polite">未检查。</div>
     </details>
     <div class="mini" id="buildStamp" style="margin-top:10px"></div>
     <div class="btnrow settings-actions"><button class="primary" id="btnSaveSettings">保存</button><button id="btnCloseSettings">取消</button></div>

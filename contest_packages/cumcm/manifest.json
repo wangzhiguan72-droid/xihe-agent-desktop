@@ -16,11 +16,8 @@
     "all": []
   },
   "skills": {
-    "default": "my-cumcm-fullflow",
-    "providers": {
-      "deepseek": "my-cumcm-deepseek",
-      "glm": "my-cumcm-zcode"
-    }
+    "default": "my-cumcm-xihe",
+    "providers": {}
   },
   "rules": "rules.json",
   "workflow": "workflow.json",

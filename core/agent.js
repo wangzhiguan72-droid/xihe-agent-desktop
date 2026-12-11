@@ -1613,6 +1613,25 @@ async function runTurn(session, deps, userInput) {
         emitSafe({ t: 'usage', usage: session.usage, last: res.usage });
       }
 
+      // 输入框下方状态条：每次模型调用回报 首字延迟 / 生成速度 / 上下文占用。
+      // 速度只用本次尝试的 tokens 与解码时长（与 DSH 会话统计同口径），重试累计用量不进分母。
+      {
+        const perf = res.perf || {};
+        const outTokens = Number.isFinite(perf.out_tokens) ? perf.out_tokens : (res.usage ? res.usage.completion_tokens : null);
+        const promptTokens = Number.isFinite(perf.prompt_tokens) ? perf.prompt_tokens : (res.usage ? res.usage.prompt_tokens : null);
+        const genMs = Number.isFinite(perf.gen_ms) ? perf.gen_ms : null;
+        const tps = outTokens > 0 && genMs != null && genMs >= 80 ? outTokens / (genMs / 1000) : null;
+        const ctxPct = promptTokens > 0 ? Math.min(100, 100 * promptTokens / ctxLimit) : null;
+        session.last_perf = {
+          at: Date.now(), iter, model: modelTag,
+          ttft_ms: Number.isFinite(perf.ttft_ms) ? perf.ttft_ms : null,
+          gen_ms: genMs, out_tokens: outTokens, tps: tps == null ? null : Math.round(tps * 10) / 10,
+          prompt_tokens: promptTokens, ctx_limit: ctxLimit,
+          ctx_pct: ctxPct == null ? null : Math.round(ctxPct * 10) / 10,
+        };
+        emitSafe({ t: 'perf', perf: session.last_perf });
+      }
+
       const assistantMsg = { role: 'assistant', content: res.content || '' };
       if (res.reasoning) assistantMsg.reasoning_content = res.reasoning;
       if (res.tool_calls && res.tool_calls.length) assistantMsg.tool_calls = res.tool_calls;
@@ -2067,6 +2086,12 @@ async function callWithRetry({ provider, providerKey, apiKey, model, messages, t
       } else {
         res = await callWithReasoning(chatStream, { ...common, kind: provider.kind, maxTokens }, reasoningPlan, recordReasoning);
       }
+      // 速度口径只取本次尝试自己的 usage；重试累计值只进账本，不能拿来算 TPS。
+      const attemptUsage = res.usage || null;
+      res.perf = { ...(res.perf || {}),
+        out_tokens: attemptUsage ? (attemptUsage.completion_tokens ?? null) : null,
+        prompt_tokens: attemptUsage ? (attemptUsage.prompt_tokens ?? null) : null,
+        reasoning_tokens: attemptUsage ? (attemptUsage.reasoning_tokens ?? null) : null };
       if (accUsage) res.usage = res.usage ? { ...res.usage,
         prompt_tokens: (res.usage.prompt_tokens || 0) + accUsage.prompt_tokens,
         completion_tokens: (res.usage.completion_tokens || 0) + accUsage.completion_tokens,

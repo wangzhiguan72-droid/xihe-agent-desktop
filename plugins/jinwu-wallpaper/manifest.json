@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "jinwu-wallpaper",
+  "version": "1.0.0",
+  "label": "金乌扶桑壁纸",
+  "capabilities": ["ui.wallpaper"],
+  "engine": "static-asset",
+  "entry": "wallpaper.jpg",
+  "permissions": {
+    "workspace_read": false,
+    "workspace_write": false,
+    "network": false,
+    "subprocess": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "keys": [
+    {
+      "key_id": "xihe-main",
+      "alg": "ed25519",
+      "public_key": "MCowBQYDK2VwAyEA5+aXgTTcucO/UOmLTOhQMlZMruJ4Txu9uEtnXMsMQ/Y="
+    }
+  ]
+}

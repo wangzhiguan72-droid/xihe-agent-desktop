@@ -1,1 +1,1 @@
-{"schema_version":1,"slots":["research","figures","review"],"modes":["append","replace"]}
+{"schema_version":1,"slots":["main","research","figures","review"],"modes":["append","replace"]}

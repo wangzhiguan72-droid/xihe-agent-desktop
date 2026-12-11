@@ -234,6 +234,17 @@ function applyReasoningBody(body, reasoningBody) {
   return body;
 }
 
+// 每次请求的流式计时：start() 紧贴 fetch，mark() 落在任一首个解码 token（正文/思考/工具参数）。
+// TTFT = 请求发出 → 首 token；生成时长 = 首 token → 末 token。与 DSH 会话统计同口径。
+function streamClock() {
+  let t0 = 0, first = 0, last = 0;
+  return {
+    start() { t0 = Date.now(); },
+    mark() { const now = Date.now(); if (!first) first = now; last = now; },
+    take() { return { started_at: t0 || null, ended_at: Date.now(), ttft_ms: first ? first - t0 : null, gen_ms: first ? last - first : null }; },
+  };
+}
+
 async function chatStreamOpenAI({ base, key, model, messages, tools, temperature, reasoningEffort, thinking, reasoningBody, signal, maxTokens, onDelta, onReason, transportTrace }) {
   // Responses replay items are protocol-internal. Never leak them into a
   // later Chat Completions request when a session changes provider protocol.
@@ -264,6 +275,8 @@ async function chatStreamOpenAI({ base, key, model, messages, tools, temperature
   const url = endpointURL(base, 'openai');
   const serializedBody = JSON.stringify(body);
   transportTrace?.request('openai', url, body, serializedBody);
+  const clock = streamClock();
+  clock.start();
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -293,10 +306,11 @@ async function chatStreamOpenAI({ base, key, model, messages, tools, temperature
     if (!choice) return;
     if (choice.finish_reason) out.finish = choice.finish_reason;
     const d = choice.delta || {};
-    if (typeof d.content === 'string' && d.content) { out.content += d.content; if (onDelta) try { onDelta(d.content); } catch {} }
-    if (typeof d.reasoning_content === 'string' && d.reasoning_content) { out.reasoning += d.reasoning_content; if (onReason) try { onReason(d.reasoning_content); } catch {} }
+    if (typeof d.content === 'string' && d.content) { clock.mark(); out.content += d.content; if (onDelta) try { onDelta(d.content); } catch {} }
+    if (typeof d.reasoning_content === 'string' && d.reasoning_content) { clock.mark(); out.reasoning += d.reasoning_content; if (onReason) try { onReason(d.reasoning_content); } catch {} }
     if (Array.isArray(d.tool_calls)) {
       for (const tc of d.tool_calls) {
+        clock.mark();
         const i = tc.index != null ? tc.index : out.tool_calls.length;
         if (!out.tool_calls[i]) out.tool_calls[i] = { id: '', type: 'function', function: { name: '', arguments: '' } };
         if (tc.id) out.tool_calls[i].id = tc.id;
@@ -342,6 +356,7 @@ async function chatStreamOpenAI({ base, key, model, messages, tools, temperature
     err.usage = out.usage || null; // 截断的调用同样产生费用，必须记账
     throw err;
   }
+  out.perf = clock.take();
   return out;
 }
 
@@ -380,6 +395,8 @@ async function chatStreamAnthropic({ base, key, model, messages, system, tools, 
   };
   let serializedBody = JSON.stringify(body);
   transportTrace?.request('anthropic', url, body, serializedBody);
+  const clock = streamClock();
+  clock.start();
   let res = await fetch(url, { method: 'POST', headers, body: serializedBody, signal });
   if (cacheable && res.status === 400) {
     const text = await res.text().catch(() => '');
@@ -388,6 +405,7 @@ async function chatStreamAnthropic({ base, key, model, messages, system, tools, 
       for (const tool of body.tools || []) delete tool.cache_control;
       serializedBody = JSON.stringify(body);
       transportTrace?.request('anthropic', url, body, serializedBody);
+      clock.start();
       res = await fetch(url, { method: 'POST', headers, body: serializedBody, signal });
     } else {
       res = new Response(text, { status: 400, statusText: res.statusText, headers: res.headers });
@@ -424,6 +442,7 @@ async function chatStreamAnthropic({ base, key, model, messages, system, tools, 
         const b = blocks[ev.index];
         const d = ev.delta || {};
         if (!b) break;
+        clock.mark();
         if (d.type === 'text_delta' && d.text != null) { b.text += d.text; out.content += d.text; if (onDelta) try { onDelta(d.text); } catch {} }
         else if (d.type === 'thinking_delta' && d.thinking != null) { b.thinking += d.thinking; out.reasoning += d.thinking; if (onReason) try { onReason(d.thinking); } catch {} }
         else if (d.type === 'signature_delta' && d.signature != null) b.signature += d.signature;
@@ -500,6 +519,7 @@ async function chatStreamAnthropic({ base, key, model, messages, system, tools, 
     if (b.type === 'thinking') return { type: 'thinking', thinking: b.thinking, signature: b.signature };
     return { type: 'text', text: b.text };
   }).filter(b => b.type !== 'text' || b.text);
+  out.perf = clock.take();
   return out;
 }
 
@@ -571,6 +591,8 @@ async function chatStreamResponses({base,key,model,messages,tools,reasoningEffor
   const url = endpointURL(base, 'responses');
   const serializedBody = JSON.stringify(body);
   transportTrace?.request('responses', url, body, serializedBody);
+  const clock = streamClock();
+  clock.start();
   const res = await fetch(url, {
     method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key,Accept:'text/event-stream'},body:serializedBody,signal,
   });
@@ -585,13 +607,15 @@ async function chatStreamResponses({base,key,model,messages,tools,reasoningEffor
   const handle = ev => {
     if (ev.response) transportTrace?.observe(ev.response.usage, ev.response.model);
     if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') {
-      out.content += ev.delta; if (onDelta) try {onDelta(ev.delta);} catch {}
+      clock.mark(); out.content += ev.delta; if (onDelta) try {onDelta(ev.delta);} catch {}
     } else if (['response.reasoning_text.delta','response.reasoning_summary_text.delta','response.reasoning_summary.delta'].includes(ev.type) && typeof ev.delta === 'string') {
-      out.reasoning += ev.delta; if (onReason) try {onReason(ev.delta);} catch {}
+      clock.mark(); out.reasoning += ev.delta; if (onReason) try {onReason(ev.delta);} catch {}
     } else if (ev.type === 'response.reasoning_summary_part.added') {
       const part = ev.part || ev.summary_part || {};
       const text = typeof part.text === 'string' ? part.text : (typeof part.summary === 'string' ? part.summary : '');
-      if (text) { out.reasoning += text; if (onReason) try {onReason(text);} catch {} }
+      if (text) { clock.mark(); out.reasoning += text; if (onReason) try {onReason(text);} catch {} }
+    } else if (ev.type === 'response.function_call_arguments.delta' && typeof ev.delta === 'string') {
+      clock.mark();
     } else if (['response.completed','response.incomplete','response.failed'].includes(ev.type)) {
       final = ev.response || {status:ev.type.slice(9)};
       if (final.usage) out.usage = normalizeResponsesUsage(final.usage);
@@ -633,6 +657,7 @@ async function chatStreamResponses({base,key,model,messages,tools,reasoningEffor
   }
   if (texts.length) out.content = texts.join('');
   out.finish = out.tool_calls.length ? 'tool_calls' : 'stop';
+  out.perf = clock.take();
   return out;
 }
 

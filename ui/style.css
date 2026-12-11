@@ -204,6 +204,17 @@ code.artifact:hover { background: var(--bg3); }
 #input { resize: none; max-height: 180px; min-height: 40px; }
 .composer-hint { margin-top: 6px; font-size: 11px; color: var(--fg-dim); text-align: center; }
 .composer-hint span { color: var(--gold-dim); }
+/* 输入框下方状态条：tok/s · 首字 · 上下文占用（每次模型调用刷新） */
+.perf-strip { display: flex; align-items: center; gap: 12px; margin-top: 7px; padding: 0 2px; font: 11px/1.5 var(--mono); color: var(--fg-dim); flex-wrap: wrap; }
+.perf-strip[hidden] { display: none; }
+.perf-item { white-space: nowrap; }
+.perf-item b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.perf-strip.live .perf-item b { color: var(--gold); }
+.perf-bar { width: 64px; height: 4px; border-radius: 3px; background: var(--bg3); overflow: hidden; flex-shrink: 0; }
+.perf-bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
+.perf-bar.warn i { background: var(--gold); }
+.perf-bar.hot i { background: var(--red); }
+.perf-model { margin-left: auto; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; font-size: 10px; }
 
 #dashPane { width: 260px; border-left: 1px solid var(--line); background: var(--bg2); padding: 12px; overflow-y: auto; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
 .card { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
@@ -334,6 +345,13 @@ button.ghost.tiny:hover { opacity: 1; }
 .reasoning-choice-row button.active { border-color: var(--gold); color: var(--gold); }
 
 /* 外观设置与金乌入场 */
+body.has-wallpaper {
+  --wallpaper-url: none;
+  background-image: linear-gradient(color-mix(in srgb, var(--bg) 80%, transparent), color-mix(in srgb, var(--bg) 80%, transparent)), var(--wallpaper-url);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+}
 button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 #btnUsage { width: 100%; text-align: left; display: flex; gap: 9px; align-items: center; margin-bottom: 8px; }
 #btnUsage .mini { margin-left: auto; font-size: 10px; }
@@ -384,3 +402,14 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 .skillrow.mycumcm { border-color: var(--line); margin-bottom: 4px; }
 .skillrow.mycumcm.missing { opacity: .55; cursor: default; }
 .skillrow .pill-on { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--gold); color: var(--bg); }
+/* 资料库与扩展市场（只读预览） */
+.ext-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.ext-row { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg2); }
+.ext-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
+.ext-tag { font-size: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; color: var(--fg-dim); }
+.ext-tag.bundled { color: var(--gold); }
+.ext-tag.published { color: #2f7d4f; border-color: #2f7d4f66; }
+.ext-tag.planned { opacity: .7; }
+.ext-meta { opacity: .85; }
+.ext-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.ext-actions .mini { margin-right: 2px; }

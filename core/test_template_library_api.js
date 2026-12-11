@@ -29,7 +29,7 @@ async function stop() {
 }
 (async () => {
   fs.mkdirSync(app);
-  for (const name of ['core', 'ui', 'contest_packages', 'plugins', 'template_library', 'skills']) {
+  for (const name of ['core', 'ui', 'contest_packages', 'plugins', 'template_library', 'skills', 'packs', 'market']) {
     fs.cpSync(path.join(repo, name), path.join(app, name), { recursive: true });
   }
   fs.mkdirSync(path.join(app, 'config'));
@@ -64,10 +64,31 @@ async function stop() {
   assert(catalog.templates.find(row => row.id === 'apmcm').available);
   const boot = await request('/api/bootstrap');
   assert(boot.template_library.some(row => row.id === 'apmcm'));
+  const extensions = await request('/api/extensions');
+  assert(extensions.ok && extensions.counts.packs > 0 && extensions.counts.market > 0);
+  assert(extensions.market.entries.some(row => row.id === 'evidence-figures' && row.status === 'published'));
+  assert(Array.isArray(extensions.market_installations) && extensions.market_installations.length === extensions.market.entries.length);
+  await request('/api/extensions', undefined, 403, false);
+  await request('/api/extensions/install', { id: 'missing-pack' }, 404);
+  await request('/api/extensions/install', { id: 'modeling-papers-pdf' }, 400);
+  await request('/api/extensions/rollback', { id: 'missing-pack' }, 400);
+  await request('/api/extensions/market/install', { id: 'missing-market' }, 404);
+  await request('/api/extensions/import-local', { kind: 'skill', path: 'relative' }, 400);
+  const local = path.join(root, 'personal');
+  fs.mkdirSync(local);
+  fs.writeFileSync(path.join(local, 'SKILL.md'), '---\nname: personal-test\ndescription: Test Skill\n---\nPersonal');
+  const localRequest = { kind: 'skill', path: local };
+  await request('/api/extensions/import-local', localRequest, 403, false);
+  assert.equal((await request('/api/extensions/import-local', localRequest)).id, 'personal-test');
+  await request('/api/extensions/import-local', localRequest, 409);
+  await request('/api/extensions/market/rollback', { id: 'missing-market' }, 400);
+  await request('/api/extensions/mcp-enable', { id: 'local-paper-index', enabled: true }, 404);
+  await request('/api/extensions/mcp-enable', { id: 'evidence-figures', enabled: 'yes' }, 400);
   await request('/api/template-library', undefined, 403, false);
   await request('/api/project/new', { id: 'template-test', title: 'Template integration' });
   const initial = await request('/api/project/plan?project_id=template-test');
   assert.equal(initial.revision, 0);
+  assert(initial.skills.some(row => row.name === 'personal-test'), '项目方案应发现本机导入的 Skill');
   const draft = structuredClone(initial.plan);
   draft.task_context = { problem_types: ['kinematics'], stages: ['solving'], data: null, constraints: {} };
   draft.skills.research = { mode: 'append', primary: 'pde-award-solve', fallbacks: [] };

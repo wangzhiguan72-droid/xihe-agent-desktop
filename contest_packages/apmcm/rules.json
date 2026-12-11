@@ -5,6 +5,12 @@
       "type": "official",
       "description": "2026年第十六届APMCM参赛规则，组委会2026-10-20公告所附扫描PDF；核验记录见 source-2026.md",
       "path": "source-2026.md"
+    },
+    {
+      "id": "apmcm-2026-essay-spec",
+      "type": "official",
+      "description": "2026 APMCM Essay format and submission specifications（2026.11，2页）与参赛纪律和论文提交方式说明（2026.11，3页）；核验记录见 source-2026.md",
+      "path": "source-2026.md"
     }
   ],
   "require_confirmation": true,
@@ -15,7 +21,8 @@
   },
   "paper": {
     "abstract_first_page": true,
-    "toc_required": false,
+    "toc_required": true,
+    "max_body_pages": 25,
     "support_manifest_required": false,
     "appendix_heading_titles": ["Appendix", "Appendices"],
     "ai_details": {
@@ -30,7 +37,7 @@
     "apmcm-2026-english": {
       "edition": "2026",
       "stage": "contest",
-      "constraints": {"abstract_first_page": true},
+      "constraints": {"abstract_first_page": true, "toc_required": true, "max_body_pages": 25},
       "required_fields": ["source", "profile"]
     }
   }

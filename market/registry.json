@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "updated": "2026-12-11",
+  "app_min": "2.11.1",
+  "note": "羲和官方扩展的安装清单。实际安装前会校验 SHA-256 和发布者签名。",
+  "entries": [
+    {
+      "id": "contest-modeling-apmcm",
+      "name": "亚太杯 APMCM",
+      "kind": "skill",
+      "version": "1.2.1",
+      "status": "published",
+      "capabilities": [
+        "modeling.contest"
+      ],
+      "engine": "skill-bundle",
+      "entry": "SKILL.md",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/contest-modeling-apmcm-1.2.1.json"
+      ],
+      "sha256": "aaba4aef80a53852d4b2215019e2cc3b671c37b7534be41bfa7991ab3b4df495",
+      "homepage": "",
+      "description": "英文赛项的逐问建模、Summary Sheet 与 LaTeX 交付。",
+      "bytes": 35503,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "eAsrTAXWoJHpH4ePjJnK+OhIrCxIIrPh3/gxsCB8n0u0hJIGyYhXRq8SITr08tyD7zzxYt581k0utariW4MrBQ=="
+      }
+    },
+    {
+      "id": "my-mathorcup-bigdata",
+      "name": "妈妈杯 MathorCup 大数据竞赛",
+      "kind": "skill",
+      "version": "2026.12.11.2",
+      "status": "published",
+      "capabilities": [
+        "modeling.contest"
+      ],
+      "engine": "skill-bundle",
+      "entry": "SKILL.md",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/my-mathorcup-bigdata-2026.12.11.2.json"
+      ],
+      "sha256": "8f236004e51f39754fdba0e1ec8f0fb96689d0e47926dab5b1466fffacd56c8c",
+      "homepage": "",
+      "description": "按当届赛道、字段和提交要求进行数据审计、建模复算及论文交付。",
+      "bytes": 112653,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "KKzWEshgsCEjGCQOfog7vAbLbGasHdtEM5tJRgxTynBuad+nyzbxctfOG9OLzOV5+IjFmdx3Da1wy/+3eqWdDA=="
+      }
+    },
+    {
+      "id": "my-cumcm-xihe",
+      "name": "全国大学生数学建模竞赛",
+      "kind": "skill",
+      "version": "2026.12.11.1",
+      "status": "published",
+      "capabilities": [
+        "modeling.contest"
+      ],
+      "engine": "skill-bundle",
+      "entry": "SKILL.md",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/my-cumcm-xihe-2026.12.11.1.json"
+      ],
+      "sha256": "b955316e22d585cdd45e97b1b2f7e5a9c04ca614bdb2e8420532550e1309e070",
+      "homepage": "",
+      "description": "国赛从选题、逐问计算到复核和论文交付的羲和专用工作流。",
+      "bytes": 270106,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "5d042yCv7DKJN+RPGj5XqSB06UlAZnHrFrFdYJvQP0EbJsH3L0gLBga3Yj5rLebEpEdzvX+uZhZqoHYa8BtkAA=="
+      }
+    },
+    {
+      "id": "contest-modeling-generic",
+      "name": "通用数模竞赛工作流",
+      "kind": "skill",
+      "version": "1.0.0",
+      "status": "published",
+      "capabilities": [
+        "modeling.contest"
+      ],
+      "engine": "skill-bundle",
+      "entry": "SKILL.md",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/contest-modeling-generic-1.0.0.json"
+      ],
+      "sha256": "0f3e96af6c976a8de46e33d69dc0564a19edd1d6060d18bad61327973e1402a1",
+      "homepage": "",
+      "description": "其他赛事的赛题、规则、建模、验证与交付。",
+      "bytes": 3873,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "CJDYQhz43uGaQT6i2buJAMpE/HWxeZeWBMfwTLbtTishFi46ACpkKPi68gJD9lSOo5VlytibtN4rDMqvvTIyAg=="
+      }
+    },
+    {
+      "id": "xihe-research-methods",
+      "name": "羲和研究方法",
+      "kind": "skill",
+      "version": "1.2.0",
+      "status": "published",
+      "capabilities": [
+        "modeling.contest"
+      ],
+      "engine": "skill-bundle",
+      "entry": "SKILL.md",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/xihe-research-methods-1.2.0.json"
+      ],
+      "sha256": "5d5d5ae4bce921ec4ae499164fecd911b0956e6542ed5e7b74ee3a830c870f10",
+      "homepage": "",
+      "description": "研究问题分解、方法选择与证据检查。",
+      "bytes": 27935,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "0c5BYLbdoqhB7fHN+Kui4nLDtDIWuD0ZcvoHkcV77IrDwctao61gtUp86i4MVOWKyGZSXt6UOlR2rLGfG80mBg=="
+      }
+    },
+    {
+      "id": "xihe-evidence-figures",
+      "name": "羲和证据图表",
+      "kind": "skill",
+      "version": "1.1.0",
+      "status": "published",
+      "capabilities": [
+        "modeling.contest"
+      ],
+      "engine": "skill-bundle",
+      "entry": "SKILL.md",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/xihe-evidence-figures-1.1.0.json"
+      ],
+      "sha256": "dabfc0b0fec2001c97778b934e1e0a92e556e85f86926bcf3e82ea67e2e54c30",
+      "homepage": "",
+      "description": "根据建模结果生成和检查论文图表。",
+      "bytes": 25531,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "2qNpnD4GUYgQbE4j3upIBzUhSaa2H/ycK1T9TBo1c/1/ld9aI3cFBE1AhjEVMFlTpYKWePNr/HIEeASAw6pTAg=="
+      }
+    },
+    {
+      "id": "pde-award-solve",
+      "name": "PDE 守恒求解",
+      "kind": "skill",
+      "version": "1.1.0",
+      "status": "published",
+      "capabilities": [
+        "modeling.contest"
+      ],
+      "engine": "skill-bundle",
+      "entry": "SKILL.md",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/pde-award-solve-1.1.0.json"
+      ],
+      "sha256": "f9a9d1365a94de50ac0cabb6290f11489b4978c593c5eb1ceb4a7f078eb186b1",
+      "homepage": "",
+      "description": "有限体积离散、守恒检验和 Python/MATLAB 实现骨架。",
+      "bytes": 23438,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "dZ++gRiQjinUGjU0j0OuFSCTo9tWmRyIEZFhzLBZ7jW9aFEG+xiI5WEK3HDT0hgr2uyVSnfRWPp6qGbNCqz/Bw=="
+      }
+    },
+    {
+      "id": "evidence-figures",
+      "name": "证据图渲染",
+      "kind": "plugin",
+      "version": "1.0.0",
+      "status": "published",
+      "capabilities": [
+        "figures.render"
+      ],
+      "engine": "guarded-python",
+      "entry": "render_evidence.py",
+      "tools": [],
+      "permissions": {
+        "workspace_read": true,
+        "workspace_write": true,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/evidence-figures-1.0.0.json"
+      ],
+      "sha256": "d0e73ff900619cf1a7df06b274ddd0a8e7fa626c3487253c963276ed7a07fe0a",
+      "homepage": "",
+      "description": "在隔离副本中渲染已声明的图件。",
+      "bytes": 13406,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "B8TjZx1WVu0ATItSJl6ASh3DKvVPU+07C3SvndHSNqMaYkBFCxXYr/jjeifEyRJoHqrcdza+lJ8vivCQQGjDAA=="
+      }
+    },
+    {
+      "id": "jinwu-wallpaper",
+      "name": "金乌扶桑壁纸",
+      "kind": "plugin",
+      "version": "1.0.0",
+      "status": "published",
+      "capabilities": [
+        "ui.wallpaper"
+      ],
+      "engine": "static-asset",
+      "entry": "wallpaper.jpg",
+      "tools": [],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": false,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/jinwu-wallpaper-1.0.0.json"
+      ],
+      "sha256": "dca84b017d95296d05f79a05d5aaea668f1dd906921b5b1e578d53de87f9a5a5",
+      "homepage": "",
+      "description": "可在羲和外观设置中选用的静态壁纸。",
+      "bytes": 451972,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "aNzLzuyWMSbqG1/ddfvkmINheymv9nSVlsT1dnVeU/nuhQNnriUuhZbdpVHvQ/M0IViXfOnZLhS3Y7ngkvBDAA=="
+      }
+    },
+    {
+      "id": "academic-search",
+      "name": "学术检索（MCP）",
+      "kind": "mcp",
+      "version": "1.0.0",
+      "status": "published",
+      "capabilities": [
+        "papers.search",
+        "papers.read",
+        "papers.citation"
+      ],
+      "engine": "mcp-stdio",
+      "entry": "server.js",
+      "tools": [
+        "search_papers",
+        "get_paper_by_id",
+        "get_citation"
+      ],
+      "permissions": {
+        "workspace_read": false,
+        "workspace_write": false,
+        "network": true,
+        "subprocess": false
+      },
+      "min_app": "2.11.1",
+      "verified": true,
+      "urls": [
+        "https://github.com/wangzhiguan72-droid/xihe-agent-marketplace/releases/download/market-2026.12.11.2/academic-search-1.0.0.zip"
+      ],
+      "sha256": "0a37fd0ff4afae6b20896cd80b5f267311965e402edaf304328d069ba3bf2449",
+      "homepage": "",
+      "description": "检索 Crossref 与 arXiv，读取论文元数据并生成引用。",
+      "bytes": 5605,
+      "signature": {
+        "alg": "ed25519",
+        "key_id": "xihe-main",
+        "value": "aZgfdfxNMYzLmc2YwkOZMbHY6ggvZkAdZmZn6wG0edTMREkqC1mcemB16UUWdA/8QLx+YBCOHEhMSAH6Q5RkCA=="
+      }
+    }
+  ]
+}

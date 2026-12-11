@@ -477,6 +477,7 @@ function renderHistory(s) {
   renderTodos(s.todos);
   renderMemory(s.memory);
   updateCost(s.usage);
+  renderPerf(s.last_perf);
   renderPromptStats();
   if (s.pendingQuestion) showQuestion(s.pendingQuestion.question, s.pendingQuestion.options, s.pendingQuestion);
   else if (s.wait_reason?.kind === 'decision_text') showQuestion(s.wait_reason.question, []);
@@ -508,6 +509,55 @@ function updateCost(u) {
   // Historical per-model totals require reading the ledger. Refresh on open,
   // explicit action, or session switch, rather than on every usage event.
   if ($('#cacheDiagnostics').open && $('#cacheDiagnostics').dataset.sessionId !== state.session?.id) refreshCacheDiagnostics();
+}
+
+// ---------- 输入框下方状态条：输出速度 · 首字延迟 · 上下文占用 ----------
+// 服务端每次模型调用发一条 perf 事件（和 DSH 的 TPS 口径一致）；生成途中用本地时钟先占位。
+const perfLive = { t0: 0, firstAt: 0, got: false, timer: null };
+let lastPerf = null; // 最近一次成功的读数：调用失败/中途停止时回退显示它，而不是留下半截“…”
+function perfLiveStop() {
+  if (perfLive.timer) { clearInterval(perfLive.timer); perfLive.timer = null; }
+  perfLive.t0 = 0; perfLive.firstAt = 0;
+  const strip = $('#perfStrip'); if (strip) strip.classList.remove('live');
+}
+function perfLiveStart() {
+  const strip = $('#perfStrip'); if (!strip) return;
+  strip.hidden = false; strip.classList.add('live');
+  perfLive.t0 = performance.now(); perfLive.firstAt = 0; perfLive.got = false;
+  $('#perfSpeed').textContent = '…';
+  $('#perfTtft').textContent = '0.00s';
+  if (perfLive.timer) clearInterval(perfLive.timer);
+  perfLive.timer = setInterval(() => {
+    if (!perfLive.t0) return;
+    const sec = (performance.now() - perfLive.t0) / 1000;
+    if (!perfLive.firstAt) $('#perfTtft').textContent = sec.toFixed(2) + 's';
+  }, 100);
+}
+function perfLiveFirst() { if (perfLive.t0 && !perfLive.firstAt) perfLive.firstAt = performance.now(); }
+function perfLiveFallback() { if (!perfLive.got) renderPerf(lastPerf); }
+function renderPerf(p) {
+  const strip = $('#perfStrip'); if (!strip) return;
+  perfLiveStop();
+  if (!p) { lastPerf = null; strip.hidden = true; return; }
+  lastPerf = p; perfLive.got = true;
+  strip.hidden = false;
+  const speed = $('#perfSpeed');
+  speed.textContent = p.tps == null ? '—' : p.tps.toFixed(1);
+  speed.parentElement.title = p.out_tokens != null && p.gen_ms != null
+    ? `本次 ${p.out_tokens} tokens ÷ 解码 ${(p.gen_ms / 1000).toFixed(2)}s（含思考 token）`
+    : '通道未上报本次输出用量，速度未知';
+  $('#perfTtft').textContent = p.ttft_ms == null ? '—' : (p.ttft_ms < 1000 ? (p.ttft_ms / 1000).toFixed(2) + 's' : (p.ttft_ms / 1000).toFixed(1) + 's');
+  const ctx = $('#perfCtx');
+  ctx.textContent = p.ctx_pct == null ? '—' : Math.round(p.ctx_pct) + '%';
+  ctx.parentElement.title = p.prompt_tokens != null && p.ctx_limit != null
+    ? `上次请求 prompt ${p.prompt_tokens.toLocaleString()} / 有效窗口 ${p.ctx_limit.toLocaleString()} tokens${p.model ? '（' + p.model + '）' : ''}；接近上限会自动压缩历史`
+    : `当前模型有效窗口${p.ctx_limit ? ' ' + p.ctx_limit.toLocaleString() + ' tokens' : ''}；还没有请求用量数据`;
+  $('#perfModel').textContent = p.model || '';
+  const pct = p.ctx_pct == null ? 0 : Math.max(0, Math.min(100, p.ctx_pct));
+  $('#perfCtxFill').style.width = pct + '%';
+  const bar = $('#perfBar');
+  bar.classList.toggle('warn', pct >= 70 && pct < 88);
+  bar.classList.toggle('hot', pct >= 88);
 }
 let cacheDiagnosticSeq = 0;
 // 本会话最近 30 次请求的 token 来源（本地估算）。同一轮 record/finish 两次事件按 at 合并。
@@ -796,6 +846,7 @@ async function sseChat(body) {
   // 审计 P1：SSE 断开不等于任务结束——不要无条件 setRunning(false)，
   // 否则界面显示「未运行」但后台仍在烧钱/计算。只在收到显式 done 后才停按钮。
   // 这里只刷新会话列表（让下次 bootstrap 校正按钮状态）。
+  if (streamSeq === state.chatStreamSeq) perfLiveFallback();
   refreshSessions();
 }
 
@@ -812,9 +863,11 @@ function handleEvent(ev, st) {
       setWork('已接收任务，准备中…', '0 步');
       break;
     case 'stream_start':
+      perfLiveStart();
       setWork('模型思考中…', '');
       break;
     case 'delta': {
+      perfLiveFirst();
       if (!st.cur) { st.cur = addMsgEl('assistant', '羲和 <span class="mini">输出中…</span>'); st.body = st.cur.querySelector('.body'); st.body.innerHTML = ''; }
       if (!st.text) { st.text = document.createElement('div'); st.text.className = 'msgtext'; st.body.appendChild(st.text); }
       st.text.innerHTML = renderMD(st.text.dataset.raw = (st.text.dataset.raw || '') + ev.s);
@@ -822,6 +875,7 @@ function handleEvent(ev, st) {
       break;
     }
     case 'rdelta': {
+      perfLiveFirst();
       if (!st.cur) { st.cur = addMsgEl('assistant', '羲和 <span class="mini">思考中…</span>'); st.body = st.cur.querySelector('.body'); }
       if (!st.reason) {
         st.reasonBox = document.createElement('details');
@@ -884,6 +938,7 @@ function handleEvent(ev, st) {
       break;
     }
     case 'usage': updateCost(ev.usage); break;
+    case 'perf': renderPerf(ev.perf); break;
     case 'prompt_stats': upsertPromptStats(ev.stats); break;
     case 'todo': renderTodos(ev.todos); break;
     case 'memory': renderMemory(ev.memory); break;
@@ -937,11 +992,13 @@ function handleEvent(ev, st) {
       break;
     }
     case 'error': {
+      perfLiveFallback();
       const c = document.createElement('div'); c.className = 'msg assistant'; c.innerHTML = `<div class="who">错误</div><div class="body"><span style="color:var(--red)">${esc(ev.msg)}</span></div>`;
       $('#chatStream').appendChild(c); scrollBottom();
       break;
     }
     case 'done': {
+      perfLiveFallback();
       // ask_user / 外部调度等待时保留问答卡片（卡片自身可交互，等用户回答）；
       // 其余结束原因才清理。修复：此前 done 无条件 removeInteractive 导致问题卡片消失。
       const awaitingDecision = ev.reason === 'ask_user' || ev.reason === 'waiting_for_decision';
@@ -1778,6 +1835,260 @@ function renderArchived() {
     el.appendChild(row);
   }
 }
+// ---------- 资料库与扩展市场（清单只读；仅已发布资料包可装/回滚） ----------
+const EXT_STATUS_LABEL = { bundled: '已内置', published: '可下载', planned: '规划中' };
+const EXT_KIND_LABEL = { knowledge: '资料', skills: '技能', templates: '模板', runtime: '运行时', skill: '技能', plugin: '插件', mcp: 'MCP' };
+function extTag(text, kind) { return `<span class="ext-tag ${kind || ''}">${esc(text)}</span>`; }
+function packRow(e, st) {
+  const meta = [];
+  if (e.dest) meta.push('位置 ' + esc(e.dest));
+  if (e.bytes != null) meta.push(fmtBytes(e.bytes));
+  if (e.license) meta.push(esc(e.license));
+  if (e.status === 'published' && e.sha256) meta.push('SHA-256 ' + esc(e.sha256.slice(0, 12)) + '…');
+  let actions = '';
+  if (e.status === 'published') {
+    const state = st?.installing ? '安装中…'
+      : st?.installed ? (st.managed ? `已安装 v${esc(st.version || e.version)}` : '已就位（未纳入安装器）')
+        : '未安装';
+    actions = `<div class="ext-actions"><span class="mini">${state}</span>`
+      + `<button class="ghost tiny" data-ext-install="${esc(e.id)}" ${st?.installing ? 'disabled' : ''}>${st?.installed ? '重新安装' : '安装'}</button>`
+      + (st?.backup ? `<button class="ghost tiny" data-ext-rollback="${esc(e.id)}" ${st?.installing ? 'disabled' : ''}>回滚</button>` : '')
+      + '</div>';
+  }
+  return `<div class="ext-row"><div class="ext-head"><b>${esc(e.name)}</b>`
+    + `<span class="mini">v${esc(e.version)}</span>`
+    + extTag(EXT_KIND_LABEL[e.kind] || e.kind) + extTag(EXT_STATUS_LABEL[e.status] || e.status, e.status)
+    + `</div><div class="mini">${esc(e.description)}</div>`
+    + (meta.length ? `<div class="mini ext-meta">${meta.join(' · ')}</div>` : '')
+    + (e.status === 'planned' ? '<div class="mini ext-meta">尚无下载地址，暂不可安装。</div>' : '')
+    + actions + '</div>';
+}
+async function extPackAction(action, entry) {
+  const status = $('#extensionsStatus');
+  const id = entry.id;
+  if (action === 'install') {
+    if (!confirm(`下载 ${entry.name}（${fmtBytes(entry.bytes) || '大小未知'}）到暂存区，SHA-256 校验通过后替换 ${entry.dest}；现有内容会先备份，可回滚。继续？`)) return;
+  } else if (!confirm(`把 ${entry.name} 回滚到安装前的备份？当前版本会被移除。`)) return;
+  document.querySelectorAll('#packsList button[data-ext-install], #packsList button[data-ext-rollback]').forEach(b => { b.disabled = true; });
+  status.textContent = action === 'install' ? `正在下载并校验 ${entry.name}…（大文件请稍候）` : `正在回滚 ${entry.name}…`;
+  try {
+    const r = await api(action === 'install' ? '/api/extensions/install' : '/api/extensions/rollback', { id });
+    await loadExtensions();
+    status.textContent = action === 'install'
+      ? `已安装 ${r.id} v${r.version}，SHA-256 校验通过${r.backup ? '；旧版本已备份' : ''}。`
+      : `已回滚 ${r.id}。`;
+  } catch (e) {
+    await loadExtensions();
+    status.textContent = `${action === 'install' ? '安装' : '回滚'}失败：` + (e.message || String(e));
+  }
+}
+function marketRow(e, st) {
+  const perms = [];
+  if (e.permissions.network) perms.push('联网');
+  if (e.permissions.subprocess) perms.push('子进程');
+  if (e.permissions.workspace_read) perms.push('读工作区');
+  if (e.permissions.workspace_write) perms.push('写工作区');
+  const meta = [
+    '能力 ' + esc(e.capabilities.join(', ')),
+    '权限 ' + esc(perms.length ? perms.join(' / ') : '无'),
+    '最低版本 ' + esc(e.min_app),
+    e.verified ? '已验证' : '未验证',
+  ];
+  if (e.entry) meta.push('入口 ' + esc(e.entry));
+  if (e.tools?.length) meta.push('工具 ' + esc(e.tools.join(', ')));
+  let actions = '';
+  if (e.status === 'published') {
+    const state = st?.installing ? '安装中…'
+      : st?.installed ? (st.managed ? `已安装 v${esc(st.version || e.version)}` : '已就位（未纳入安装器）')
+        : '未安装';
+    const detail = e.kind === 'skill'
+      ? (st?.installed ? '<span class="mini">已装到 data/.skills；下一个项目方案可直接选择，项目根同名 Skill 优先。</span>' : '')
+      : e.kind === 'plugin'
+        ? (st?.installed ? '<span class="mini">在项目方案的插件区启用后才会执行。</span>' : '')
+        : (st?.enabled ? '<span class="mini">已启用：模型可通过 market_mcp 调用下列工具。</span>'
+          : st?.installed ? '<span class="mini">已安装但未启用；启用后模型才可调用。</span>' : '');
+    actions = `<div class="ext-actions"><span class="mini">${state}</span>${detail}`
+      + `<button class="ghost tiny" data-mkt-install="${esc(e.id)}" ${st?.installing ? 'disabled' : ''}>${st?.installed ? '重新安装' : '安装'}</button>`
+      + (st?.backup ? `<button class="ghost tiny" data-mkt-rollback="${esc(e.id)}" ${st?.installing ? 'disabled' : ''}>回滚</button>` : '')
+      + (e.kind === 'mcp' && st?.installed
+        ? `<button class="ghost tiny" data-mkt-${st.enabled ? 'disable' : 'enable'}="${esc(e.id)}" ${st?.installing ? 'disabled' : ''}>${st.enabled ? '停用' : '启用'}</button>` : '')
+      + '</div>';
+  } else if (e.status === 'bundled') {
+    const hint = e.kind === 'plugin'
+      ? (e.capabilities?.includes('ui.wallpaper') ? '已内置壁纸；在设置 → 外观中选用。' : '已内置；在项目方案中启用。')
+      : e.kind === 'skill' ? '已内置技能。' : '已内置。';
+    actions = `<div class="ext-actions"><span class="mini">${hint}</span></div>`;
+  }
+  return `<div class="ext-row"><div class="ext-head"><b>${esc(e.name)}</b>`
+    + `<span class="mini">v${esc(e.version)}</span>`
+    + extTag(EXT_KIND_LABEL[e.kind] || e.kind) + extTag(EXT_STATUS_LABEL[e.status] || e.status, e.status)
+    + `</div><div class="mini">${esc(e.description)}</div>`
+    + `<div class="mini ext-meta">${meta.join(' · ')}</div>`
+    + (e.status === 'planned' ? '<div class="mini ext-meta">尚无下载地址，暂不可安装。</div>' : '')
+    + actions + '</div>';
+}
+async function extMarketAction(action, entry) {
+  const status = $('#extensionsStatus');
+  const id = entry.id;
+  const verb = { install: '安装', rollback: '回滚', enable: '启用', disable: '停用' }[action];
+  if (action === 'install') {
+    const dest = entry.kind === 'skill' ? '用户技能根（data/.skills）'
+      : entry.kind === 'plugin' ? '用户插件根（data/.plugins）' : 'data/mcp/' + id;
+    if (!confirm(`下载 ${entry.name}（${fmtBytes(entry.bytes) || '大小未知'}）并校验 SHA-256 后安装到 ${dest}；现有版本会先备份，可回滚。${entry.kind === 'mcp' ? '安装后仍需手动启用，模型才能调用。' : ''}继续？`)) return;
+  } else if (action === 'rollback') {
+    if (!confirm(`把 ${entry.name} 回滚到安装前的备份？当前版本会被移除。`)) return;
+  } else if (action === 'enable') {
+    if (!confirm(`启用 ${entry.name}？该 MCP 会以本机 Node 子进程运行，模型只能调用清单声明的工具（${(entry.tools || []).join(', ')}），但服务本身可能联网或读取文件。仅在你信任来源时启用。`)) return;
+  } else if (action === 'disable') {
+    if (!confirm(`停用 ${entry.name}？停用后模型不能再调用其工具。`)) return;
+  }
+  document.querySelectorAll('#marketList button[data-mkt-install], #marketList button[data-mkt-rollback], #marketList button[data-mkt-enable], #marketList button[data-mkt-disable]').forEach(b => { b.disabled = true; });
+  status.textContent = `正在${verb} ${entry.name}…`;
+  try {
+    let r;
+    if (action === 'install') r = await api('/api/extensions/market/install', { id });
+    else if (action === 'rollback') r = await api('/api/extensions/market/rollback', { id });
+    else r = await api('/api/extensions/mcp-enable', { id, enabled: action === 'enable' });
+    await loadExtensions();
+    status.textContent = action === 'install'
+      ? `已安装 ${r.id} v${r.version}，SHA-256 校验通过${r.backup ? '；旧版本已备份' : ''}。`
+      : action === 'rollback' ? `已回滚 ${r.id}。`
+        : action === 'enable' ? `已启用 ${r.id}；调用前请确认来源可信。` : `已停用 ${r.id}。`;
+  } catch (e) {
+    await loadExtensions();
+    status.textContent = `${verb}失败：` + (e.message || String(e));
+  }
+}
+async function loadManifestSync() {
+  const urlInput = $('#manifestUrl');
+  const status = $('#manifestStatus');
+  if (!urlInput || !status) return;
+  const describe = report => {
+    if (!report) return '';
+    const parts = [`远端 ${report.remote_updated || ''}`];
+    if (report.packs) parts.push(`资料 ${report.packs.entries} 项 / 变更 ${report.packs.changes.filter(r => r.action !== 'remove').length} 项`);
+    if (report.market) parts.push(`市场 ${report.market.entries} 项 / 变更 ${report.market.changes.filter(r => r.action !== 'remove').length} 项`);
+    parts.push(`签名 ${report.signatures?.signed || 0} 条`);
+    return parts.join('；');
+  };
+  const paint = state => {
+    if (!state) return;
+    const pending = state.pending;
+    status.textContent = pending
+      ? `有待应用的清单更新：${describe(pending)}。确认无误后点「应用更新」。`
+      : state.last_checked ? `上次检查 ${new Date(state.last_checked).toLocaleString()}，本地清单已是最新或未检查出变化。`
+        : state.last_error ? '检查失败：' + state.last_error : '未检查。';
+    $('#btnManifestApply').disabled = !pending;
+    if (pending) $('#btnManifestApply').dataset.pending = '1';
+    else delete $('#btnManifestApply').dataset.pending;
+  };
+  try {
+    const data = await api('/api/extensions/manifest');
+    const cfg = data.config || {};
+    urlInput.value = cfg.manifest_url || '';
+    $('#manifestEnabled').value = cfg.enabled ? 'on' : 'off';
+    $('#manifestRequireSig').checked = cfg.require_signature !== false;
+    paint(data.state || {});
+  } catch (e) { status.textContent = '同步状态读取失败：' + (e.message || String(e)); }
+  $('#btnManifestSave').onclick = async () => {
+    try {
+      await api('/api/extensions/manifest/config', {
+        enabled: $('#manifestEnabled').value === 'on',
+        manifest_url: urlInput.value.trim(),
+        require_signature: $('#manifestRequireSig').checked,
+      });
+      status.textContent = '同步设置已保存。';
+    } catch (e) { status.textContent = '保存失败：' + (e.message || String(e)); }
+  };
+  $('#btnManifestCheck').onclick = async () => {
+    status.textContent = '正在检查远端清单…';
+    try {
+      const report = await api('/api/extensions/manifest/check', {});
+      paint({ last_checked: new Date().toISOString(), pending: report.changed ? report : null });
+      if (!report.changed) status.textContent = '远端清单没有变化。';
+    } catch (e) { status.textContent = '检查失败：' + (e.message || String(e)); }
+  };
+  $('#btnManifestApply').onclick = async () => {
+    if (!$('#btnManifestApply').dataset.pending) return;
+    if (!confirm('将用远端清单替换本地资料包/市场清单（先备份，可手动恢复）。不会下载任何资产，继续？')) return;
+    status.textContent = '正在应用清单…';
+    try {
+      const result = await api('/api/extensions/manifest/apply', {});
+      status.textContent = result.applied ? `已应用：${(result.written || []).join(' / ')}；资产仍需按需下载。` : (result.reason || '没有变化。');
+      await loadExtensions();
+    } catch (e) { status.textContent = '应用失败：' + (e.message || String(e)); }
+  };
+}
+async function loadExtensions() {
+  const status = $('#extensionsStatus');
+  const packsBox = $('#packsList');
+  const marketBox = $('#marketList');
+  if (!status || !packsBox || !marketBox) return;
+  const pick = $('#btnPickLocalExtension');
+  const importButton = $('#btnImportLocalExtension');
+  const input = $('#localExtensionPath');
+  const mcpBox = $('#localMcpList');
+  pick.hidden = !window.xihe?.pickFolder;
+  pick.onclick = async () => {
+    const dir = await window.xihe.pickFolder();
+    if (dir) input.value = dir;
+  };
+  importButton.onclick = async () => {
+    if (!input.value.trim()) { status.textContent = '请填写扩展路径。'; return; }
+    importButton.disabled = true;
+    try {
+      const result = await api('/api/extensions/import-local', { kind: $('#localExtensionKind').value, path: input.value.trim() });
+      input.value = '';
+      await loadExtensions();
+      const where = result.kind === 'skill' ? '可在项目方案中选择。' : result.kind === 'plugin'
+        ? '可在项目方案或外观设置中选用。' : '可在本机 MCP 列表中启用。';
+      status.textContent = `已导入 ${result.id}${result.version ? ' v' + result.version : ''}。${where}`;
+    } catch (e) { status.textContent = '导入失败：' + e.message; }
+    finally { importButton.disabled = false; }
+  };
+  status.textContent = '读取清单…';
+  try {
+    const data = await api('/api/extensions');
+    const packs = data.packs?.entries || [];
+    const market = data.market?.entries || [];
+    const localMcp = data.local_mcp || [];
+    mcpBox.innerHTML = localMcp.map(row => `<div class="ext-row"><div class="ext-head"><b>${esc(row.name)}</b>
+      <span class="mini">${esc(row.id)} ${esc(row.version)}</span></div>
+      <div class="mini">${esc(row.valid ? row.tools.join(', ') : row.reason)}</div>
+      ${row.valid ? `<button type="button" class="ghost tiny" data-local-mcp="${esc(row.id)}">${row.enabled ? '停用' : '启用'}</button>` : ''}</div>`).join('');
+    mcpBox.onclick = ev => {
+      const id = ev.target.closest('[data-local-mcp]')?.dataset.localMcp;
+      const row = localMcp.find(item => item.id === id);
+      if (row?.valid) extMarketAction(row.enabled ? 'disable' : 'enable', row);
+    };
+    const installs = new Map((data.installations || []).map(row => [row.id, row]));
+    const marketState = new Map((data.market_installations || []).map(row => [row.id, row]));
+    const marketCounts = ['skill', 'plugin', 'mcp'].map(kind => `${EXT_KIND_LABEL[kind]} ${market.filter(e => e.kind === kind).length}`).join(' / ');
+    status.textContent = `资料 ${packs.length} 项（已内置 ${packs.filter(e => e.status === 'bundled').length}，可下载 ${packs.filter(e => e.status === 'published').length}，规划 ${packs.filter(e => e.status === 'planned').length}）；市场 ${market.length} 项（${marketCounts}；可下载 ${market.filter(e => e.status === 'published').length}）。`;
+    packsBox.innerHTML = packs.map(e => packRow(e, installs.get(e.id))).join('') || '<div class="mini">（清单为空）</div>';
+    packsBox.onclick = ev => {
+      const install = ev.target.closest('[data-ext-install]');
+      const rollback = ev.target.closest('[data-ext-rollback]');
+      const id = install?.dataset.extInstall || rollback?.dataset.extRollback;
+      const entry = id && packs.find(e => e.id === id);
+      if (entry) extPackAction(install ? 'install' : 'rollback', entry);
+    };
+    marketBox.innerHTML = market.map(e => marketRow(e, marketState.get(e.id))).join('') || '<div class="mini">（清单为空）</div>';
+    marketBox.onclick = ev => {
+      const hit = ev.target.closest('[data-mkt-install], [data-mkt-rollback], [data-mkt-enable], [data-mkt-disable]');
+      const id = hit && (hit.dataset.mktInstall || hit.dataset.mktRollback || hit.dataset.mktEnable || hit.dataset.mktDisable);
+      const entry = id && market.find(e => e.id === id);
+      const action = !hit ? '' : hit.dataset.mktInstall ? 'install' : hit.dataset.mktRollback ? 'rollback'
+        : hit.dataset.mktEnable ? 'enable' : 'disable';
+      if (entry && action) extMarketAction(action, entry);
+    };
+  } catch (e) {
+    status.textContent = '清单读取失败：' + (e.message || String(e));
+    packsBox.innerHTML = '';
+    marketBox.innerHTML = '';
+    mcpBox.innerHTML = '';
+  }
+}
 async function openSettings(focusReasoning = false, trigger = null) {
   const button = trigger || (focusReasoning ? $('#btnReasoningSettings') : $('#btnSettings'));
   const originalText = button.textContent;
@@ -1823,9 +2134,11 @@ async function openSettings(focusReasoning = false, trigger = null) {
     // 拿到这个号就能跟磁盘上的最新版对比，判断桌面快捷方式有没有落在旧壳上。
     $('#buildStamp').textContent = '读取构建指纹…';
     api('/api/health').then(h => {
-      $('#buildStamp').innerHTML = '构建 <code>' + h.code_stamp + '</code>　服务 pid ' + h.pid;
+      $('#buildStamp').textContent = `羲和 ${h.app_version || ''} · 构建 ${h.code_stamp} · 服务 pid ${h.pid}`;
     }).catch(() => { $('#buildStamp').textContent = '构建指纹读取失败'; });
     $('#dlgSettings').showModal();
+    loadExtensions();
+    loadManifestSync();
     if (focusReasoning) {
       const section = $('#reasoningSettings');
       section.open = true;

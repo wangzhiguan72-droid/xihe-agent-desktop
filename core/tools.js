@@ -4781,6 +4781,15 @@ const TOOLS = [
     if (!result.ok) throw new Error(result.error);
     return wrapMaterial(cap(JSON.stringify(result), 24000), { kind: 'reference', source: 'academic-search MCP：学术元数据；按DOI核查具体主张' });
   } },
+  { name: 'market_mcp', desc: '调用本机已安装且由用户显式启用的市场 MCP 工具。action=list只列出启用/未启用服务与声明工具；action=call只接受清单声明的工具名和对象参数，命令、入口、工作目录由宿主固定，模型不可指定。第三方 MCP 会以本机 Node 子进程运行，可能联网或读取其目录；未启用、内容变动、超时和超限都会明确失败。不要把密钥或私人材料传给来源不明的服务。', params: { action: { t: 'string', enum: ['list', 'call'] }, server: { t: 'string' }, tool: { t: 'string' }, args: { t: 'object' } }, req: ['action'], run: async (ctx, args) => {
+    const mcp = require('./market_mcp').mcp;
+    if (args.action === 'list') return { servers: mcp.list() };
+    if (args.action !== 'call') throw new Error('action 必须为 list/call');
+    const server = String(args.server || ''), tool = String(args.tool || '');
+    const result = await mcp.call(server, tool, args.args || {});
+    if (!result.ok) throw new Error(result.error);
+    return wrapMaterial(cap(JSON.stringify(result), 24000), { kind: 'reference', source: `市场 MCP ${server}/${tool}；第三方返回，按来源核查` });
+  } },
   { name: 'optimization_check', desc: '对正式优化结果回代可行性、精确重算目标并核查结论范围；不接受stdout的feasible/optimal字样。先在model_spec.optimization.check登记direction、variables域、二次以内多项式objective及constraints，再正式输出JSON.optimization{level:feasible|candidates|grid|finite_domain,solution,objective,candidates?,axes?}并link_run。check绑定question_id/run_id/path的真实结果回执；view重核当前版本。有限域最多10000组合，宿主完整枚举；候选/网格只支持对应集合，不证明连续全局最优。不支持的模型保持未核验，解析路线可另走有来源和实际回执的analytic主张，仍须人工复核。', params: { op: { t: 'string', enum: ['check', 'view'] }, question_id: { t: 'number' }, run_id: { t: 'string' }, path: { t: 'string' } }, req: ['op'], run: (ctx, a) => {
     const optimization = require('./optimization_trace');
     if (a.op === 'view') return optimization.inspect(ctx.workspace, ctx.session, a.question_id);
