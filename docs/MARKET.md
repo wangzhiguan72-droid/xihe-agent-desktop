@@ -30,23 +30,23 @@
 ## 发布一个条目
 
 ```bash
-# 1. 生成签名密钥（只做一次；私钥不要进仓库、不要进便携包）
-node scripts/publisher_key.js --key-id xihe-main --out D:/keys
+# 1. 在仓库外生成并保管签名密钥
+node scripts/publisher_key.js --key-id xihe-main --out ../xihe-publisher-keys
 # 把输出的 public_record 合并进 market/publisher_keys.json 的 keys 数组
 
 # 2. 打包 + 算 SHA-256（没有 URL 时只产出草稿，不会写 published）
 node scripts/publish_market.js \
   --kind skill --dir skills/contest-modeling-apmcm \
-  --id contest-modeling-apmcm --name "亚太杯 APMCM 工作流" --version 1.0.0 \
+  --id contest-modeling-apmcm --name "亚太杯 APMCM 工作流" \
   --out release/market
 
 # 3. 上传第 2 步生成的资产（推荐 GitHub Release，公开免费）
 #    拿到真实 https 地址后，带签名写清单
 node scripts/publish_market.js \
   --kind skill --dir skills/contest-modeling-apmcm \
-  --id contest-modeling-apmcm --name "亚太杯 APMCM 工作流" --version 1.0.0 \
+  --id contest-modeling-apmcm --name "亚太杯 APMCM 工作流" \
   --url https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.json \
-  --sign-key D:/keys/xihe-main-private.pem --key-id xihe-main \
+  --sign-key ../xihe-publisher-keys/xihe-main-private.pem --key-id xihe-main \
   --write
 ```
 
@@ -83,7 +83,7 @@ node scripts/publish_market.js \
 
 已发布到 GitHub Release [market-2026.11.26](https://github.com/wangzhiguan72-droid/xihe-agent-desktop/releases/tag/market-2026.11.26)，清单中为 `published` 且带 `xihe-main` 签名：
 
-- `modeling-papers-samples-2026-2026.11.26.zip`：本人的三份 2026 建模论文 PDF（国赛 C、国赛 A、华数杯 C），2.15 MB，安装在 `data/papers`。
+- `modeling-papers-samples-2026-2026.11.26.zip`：三份已匿名处理的 2026 建模论文样例（国赛 C、国赛 A、华数杯 C），2.15 MB，安装在 `data/papers`。
 - `contest-modeling-apmcm-1.0.0.json`、`my-mathorcup-bigdata-2026.11.25.3.json`：两份技能包，安装到可写数据目录的技能市场。
 
 同一 Release 内附各资产的 `.sha256` 文件。发布前已扫描论文与技能包，未包含姓名、学校、学号、邮箱、电话等个人身份信息。

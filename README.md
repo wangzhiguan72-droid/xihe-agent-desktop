@@ -18,7 +18,7 @@
 
 ### 便携版（推荐给最终用户）
 
-1. 解压 `xihe-agent-portable.zip` 到任意可写目录（不要放在 `Program Files`）。
+1. 从 [GitHub Release](https://github.com/wangzhiguan72-droid/xihe-agent-desktop/releases/latest) 下载 Windows 便携包，解压到任意可写目录（不要放在 `Program Files`）。
 2. 双击 `启动羲和.cmd`。
 3. 在设置页填入自己的模型 API Key，选择默认模型。
 
